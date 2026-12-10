@@ -1,12 +1,13 @@
 import logging
 import os
+from datetime import datetime
 
 from google import genai
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.shortcuts import render
 from django.utils import timezone
 from .models import CrimeReport
 
@@ -64,6 +65,7 @@ def home(request):
     return render(request, 'crime/home.html')
 
 
+@login_required
 def reports(request):
     search_query = request.GET.get('q', '').strip()
     city_filter = request.GET.get('city', '').strip()
@@ -118,6 +120,7 @@ def reports(request):
     })
 
 
+@login_required
 def report_form(request):
 
     if request.method == 'POST':
@@ -156,6 +159,7 @@ def report_form(request):
     return render(request, 'crime/report_form.html')
 
 
+@login_required
 def report_detail(request, slug):
     try:
         report_id = int(slug.rsplit('-', 1)[1])
@@ -179,10 +183,7 @@ def report_detail(request, slug):
             report.save(update_fields=['analysis'])
         except GeminiAPIError as error:
             logger.warning('Crime analysis unavailable: %s', error)
-            analysis_error = (
-                'Gemini could not analyze this report within 30 seconds or '
-                'is temporarily unavailable. Please try again.'
-            )
+            analysis_error = str(error)
 
     return render(request, 'crime/report_detail.html', {
         'report': report,

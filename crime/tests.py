@@ -3,11 +3,73 @@ from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
+from django.contrib.auth.models import User
 from django.utils import timezone
 from google import genai
 
 from .models import CrimeReport
 from .views import GeminiAPIError, generate_crime_analysis
+
+
+class LoginViewTests(TestCase):
+    def test_login_page_is_rendered(self):
+        response = self.client.get('/login/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'crime/login.html')
+        self.assertContains(response, 'Welcome back')
+
+    def test_valid_credentials_redirect_to_home(self):
+        User.objects.create_user(username='officer', password='secure-pass-123')
+
+        response = self.client.post('/login/', {
+            'username': 'officer',
+            'password': 'secure-pass-123',
+        })
+
+        self.assertRedirects(response, '/')
+
+    def test_invalid_credentials_show_an_error(self):
+        response = self.client.post('/login/', {
+            'username': 'officer',
+            'password': 'incorrect',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Please enter a correct username and password')
+
+    def test_unauthorized_users_are_redirected_from_reports(self):
+        response = self.client.get('/reports/')
+
+        self.assertRedirects(
+            response,
+            '/login/?next=/reports/',
+            fetch_redirect_response=False,
+        )
+
+    def test_unauthorized_users_are_redirected_from_report_submission(self):
+        response = self.client.get('/report/')
+
+        self.assertRedirects(
+            response,
+            '/login/?next=/report/',
+            fetch_redirect_response=False,
+        )
+
+    def test_unauthorized_users_cannot_submit_a_report(self):
+        response = self.client.post('/report/', {
+            'title': 'Theft',
+            'description': 'A phone was stolen.',
+            'location': 'Mumbai',
+            'date_reported': '2026-11-26',
+        })
+
+        self.assertRedirects(
+            response,
+            '/login/?next=/report/',
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(CrimeReport.objects.count(), 0)
 
 
 class GeminiClientTests(TestCase):
@@ -56,6 +118,13 @@ class GeminiClientTests(TestCase):
 
 
 class ReportsViewTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(
+            username='reports-officer',
+            password='secure-pass-123',
+        )
+        self.client.force_login(user)
+
     def create_report(self, title, **kwargs):
         return CrimeReport.objects.create(
             title=title,
@@ -110,6 +179,43 @@ class ReportsViewTests(TestCase):
 
 
 class ReportFormGeminiTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(
+            username='form-officer',
+            password='secure-pass-123',
+        )
+        self.client.force_login(user)
+
+    def test_future_reported_date_is_rejected(self):
+        future_date = (timezone.localdate() + timedelta(days=1)).isoformat()
+
+        response = self.client.post('/report/', {
+            'title': 'Theft',
+            'description': 'A phone was stolen.',
+            'location': 'Mumbai',
+            'date_reported': future_date,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Date reported cannot be in the future.')
+        self.assertContains(
+            response,
+            f'max="{timezone.localdate().isoformat()}"',
+        )
+        self.assertEqual(CrimeReport.objects.count(), 0)
+
+    def test_invalid_reported_date_is_rejected(self):
+        response = self.client.post('/report/', {
+            'title': 'Theft',
+            'description': 'A phone was stolen.',
+            'location': 'Mumbai',
+            'date_reported': 'not-a-date',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Enter a valid date.')
+        self.assertEqual(CrimeReport.objects.count(), 0)
+
     def test_post_saves_report_without_running_analysis(self):
         with patch(
             'crime.views.generate_crime_analysis',
@@ -179,5 +285,5 @@ class ReportFormGeminiTests(TestCase):
             response = self.client.post(f'/report/{report.get_url_slug()}/')
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Gemini could not analyze this report')
+        self.assertContains(response, 'Gemini is unavailable')
         self.assertEqual(CrimeReport.objects.count(), 1)

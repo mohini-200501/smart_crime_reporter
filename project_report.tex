@@ -1,0 +1,578 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[a4paper,top=25mm,bottom=25mm,left=30mm,right=25mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{pgfgantt}
+
+\definecolor{projectblue}{RGB}{8,145,178}
+\definecolor{projectdark}{RGB}{15,23,42}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=projectdark,
+    urlcolor=projectblue,
+    pdftitle={AI Crime Report Analyzer - Mini Project Report}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small AI Crime Report Analyzer}
+\fancyhead[R]{\small Mini Project Report}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{15pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.2}
+
+\begin{document}
+
+% 1. Cover Page
+\begin{titlepage}
+\centering
+\vspace*{8mm}
+\includegraphics[width=32mm]{crime/static/images/smart-crime-reporting-logo.png}\\[8mm]
+{\LARGE \textbf{AI CRIME REPORT ANALYZER}}\\[5mm]
+{\large A Mini Project Report}\\[14mm]
+\rule{\textwidth}{0.8pt}\\[10mm]
+\textit{Submitted in partial fulfilment of the requirements for the award of}\\
+\textit{the Bachelor Degree / Diploma in Course Name}\\[18mm]
+\begin{tabular}{p{65mm}p{65mm}}
+\textbf{Submitted by:} & \textbf{Submitted to:}\\
+Student Name & Guide Name\\
+Roll No.: Roll Number & Department / Institution\\
+\end{tabular}\\[18mm]
+\textbf{Department of Department Name}\\
+\textbf{College / Institution Name}\\
+University Name\\
+Academic Year\\[10mm]
+\rule{\textwidth}{0.8pt}
+\end{titlepage}
+
+\pagenumbering{roman}
+
+% 2. Certificate
+\chapter*{Certificate}
+\addcontentsline{toc}{chapter}{Certificate}
+This is to certify that the project entitled \textbf{``AI Crime Report Analyzer''}
+is a bona fide record of the work carried out by
+\textbf{Student Name}, Roll No. \textbf{Roll Number}, during the academic
+year \textbf{Academic Year} under my supervision and guidance. This work
+is submitted in partial fulfilment of the requirements for the award of
+\textbf{Course Name}.
+
+\vfill
+\begin{tabularx}{\textwidth}{X X}
+\textbf{Project Guide} & \textbf{Head of Department}\\[18mm]
+Name: Guide Name & Name: HOD Name\\
+Signature: \rule{45mm}{0.4pt} & Signature: \rule{45mm}{0.4pt}\\
+\end{tabularx}
+\vspace{12mm}
+\begin{tabularx}{\textwidth}{X X}
+\textbf{Internal Examiner} & \textbf{External Examiner}\\[18mm]
+Signature: \rule{45mm}{0.4pt} & Signature: \rule{45mm}{0.4pt}\\
+\end{tabularx}
+\clearpage
+
+% 3. Abstract
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+AI Crime Report Analyzer is a Django-based web application for recording,
+searching and reviewing crime reports. It provides an incident submission
+form, a filterable and paginated report archive, and an interface for
+generating a neutral AI-assisted review using the Google Gemini SDK. The
+system stores report details in a relational database and supports import
+of structured crime data from a CSV dataset. The dataset supplied with the
+project contains 40,160 records with fields covering report number, dates,
+city, crime description, victim details, weapon, crime domain, police
+deployment and case status.
+
+The application separates report submission from AI analysis so that a
+report is saved even if the external analysis service is unavailable. The
+prompt is constrained to summarize only the supplied facts, identify missing
+or unclear information and suggest neutral follow-up questions. It explicitly
+avoids suspect identification, guilt inference and unsupported speculation.
+The system was designed for clarity, traceability and responsible use rather
+than legal decision-making.
+\clearpage
+
+% 4. Acknowledgement
+\chapter*{Acknowledgement}
+\addcontentsline{toc}{chapter}{Acknowledgement}
+I would like to express my sincere gratitude to Guide Name for guidance and
+valuable suggestions throughout this project. I am thankful to HOD Name,
+the faculty members and the Department of Department Name for providing the
+academic environment necessary to complete this work.
+
+I also acknowledge the use of Django, Python, MySQL, Tailwind CSS and the
+Google Gemini SDK in this implementation. Finally, I thank my family and
+friends for their encouragement and support.
+\clearpage
+
+% 5. Table of Contents
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+% 6. Project Gantt Chart
+\chapter{Project Gantt Chart}
+\begin{figure}[h]
+\centering
+\resizebox{\textwidth}{!}{
+\begin{ganttchart}[
+hgrid,vgrid,
+x unit=0.95cm,
+y unit chart=0.65cm,
+time slot format=isodate,
+bar/.append style={fill=projectblue},
+bar incomplete/.append style={fill=projectblue!45},
+milestone/.append style={fill=projectdark}
+]{2026-09-01}{2026-11-30}
+\gantttitlecalendar{month=shortname} \\
+\ganttbar{Problem study}{2026-09-01}{2026-09-07} \\
+\ganttbar{Requirement analysis}{2026-09-08}{2026-09-14} \\
+\ganttbar{Database design}{2026-09-15}{2026-09-21} \\
+\ganttbar{UI and modules}{2026-09-22}{2026-10-15} \\
+\ganttbar{Gemini integration}{2026-10-16}{2026-10-25} \\
+\ganttbar{Testing}{2026-10-26}{2026-11-10} \\
+\ganttbar{Documentation}{2026-11-11}{2026-11-24} \\
+\ganttmilestone{Final submission}{2026-11-30}
+\end{ganttchart}
+}
+\caption{Project schedule Gantt chart}
+\end{figure}
+\textit{Note: Dates may be adjusted to match the actual project schedule.}
+
+\section*{Schedule for Mini Project}
+\addcontentsline{toc}{section}{Schedule for Mini Project}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{8mm}Xcc}
+\toprule
+No. & Activity & Start & End\\
+\midrule
+1 & Problem identification and study & 01-09-2026 & 07-09-2026\\
+2 & Requirements and feasibility analysis & 08-09-2026 & 14-09-2026\\
+3 & System and database design & 15-09-2026 & 21-09-2026\\
+4 & Front-end and back-end implementation & 22-09-2026 & 25-10-2026\\
+5 & Gemini API integration & 16-10-2026 & 25-10-2026\\
+6 & Unit, view and integration testing & 26-10-2026 & 10-11-2026\\
+7 & Report preparation & 11-11-2026 & 24-11-2026\\
+8 & Final review and submission & 25-11-2026 & 30-11-2026\\
+\bottomrule
+\end{tabularx}
+
+% 7. Introduction
+\chapter{Introduction}
+\section{Objectives}
+\begin{enumerate}[leftmargin=*]
+\item To create a simple web interface for submitting structured crime reports.
+\item To provide search and filtering for title, description, location, city,
+crime details and case status.
+\item To support pagination of large report lists.
+\item To integrate Google Gemini for factual and neutral incident review.
+\item To store both imported historical records and newly submitted reports.
+\item To handle invalid dates and unavailable AI services without losing reports.
+\end{enumerate}
+
+\section{Aim, Scope and Purpose}
+\textbf{Aim:} The aim is to develop an accessible application that organizes
+crime-report information and assists users in reviewing submitted incidents.
+
+\textbf{Scope:} The project includes report creation, retrieval, search,
+filtering, pagination, CSV import and optional AI-assisted analysis. It does
+not make arrest decisions, determine guilt or replace official police systems.
+
+\textbf{Purpose:} The application improves information organization and
+provides a clear first-level summary of incident details. It is intended as
+an informational and academic tool.
+
+% 8. System Analysis
+\chapter{System Analysis}
+\section{Existing System}
+Manual or conventional reporting systems often rely on paper records or
+spreadsheet-based information. Users may need to search records manually,
+while report details can be inconsistent and difficult to review. Historical
+data may not have a common interface for filtering and analysis.
+
+\section{Disadvantages}
+\begin{itemize}
+\item Slow manual searching and record retrieval.
+\item Duplicate or inconsistent incident entries.
+\item Limited validation of dates and required fields.
+\item Difficult case-status and city-wise filtering.
+\item Limited support for preparing clear incident summaries.
+\end{itemize}
+
+\section{Proposed System}
+The proposed system is a Django web application backed by MySQL. It uses a
+\texttt{CrimeReport} model for storing report fields, Django views for request
+processing, HTML templates for presentation and the Gemini SDK for optional
+analysis. The CSV loader validates records before importing them in batches.
+
+\section{Advantages}
+\begin{itemize}
+\item Centralized storage of report and historical dataset records.
+\item Search and combined city/case-status filters.
+\item Pagination for efficient browsing.
+\item Server-side validation of report data.
+\item Separate AI action, with clear API timeout and error handling.
+\item Neutral prompt design and an explicit AI-generated-content disclaimer.
+\end{itemize}
+
+\section{Hardware and Software Requirements}
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{>{\bfseries}p{38mm}X}
+\toprule
+Component & Requirement\\
+\midrule
+Processor & Dual-core processor or higher\\
+Memory & Minimum 4 GB RAM; 8 GB recommended\\
+Storage & 1 GB available storage\\
+Operating System & Linux, Windows or macOS\\
+Backend & Python 3, Django 6.1.x\\
+Database & MySQL with the MySQL Django backend\\
+AI Service & Google Gemini SDK and a valid API key\\
+Front-end & HTML, Tailwind CSS and JavaScript\\
+Development Tools & VS Code, Git, Django development server\\
+\bottomrule
+\end{tabularx}
+\caption{Hardware and software requirements}
+\end{table}
+
+\section{Justification of Technology Selection}
+\textbf{Django} was selected for its built-in ORM, routing, templates,
+security middleware and test framework. \textbf{MySQL} supports structured,
+indexed relational data. \textbf{Python} provides readable implementation and
+easy CSV processing. \textbf{Tailwind CSS} provides a responsive, consistent
+interface. \textbf{Gemini} is used only for optional textual review, while
+application data remains under Django's control. The separation of presentation,
+views and models makes the system maintainable and testable.
+
+% 9. System Design
+\chapter{System Design}
+\section{System Architecture}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+node distance=12mm,
+box/.style={draw,rounded corners,minimum width=40mm,minimum height=12mm,align=center,fill=white},
+arrow/.style={-{Latex[length=2.5mm]},thick}
+]
+\node[box] (u) {User / Browser};
+\node[box,below=of u] (t) {Django Templates};
+\node[box,below=of t] (v) {URL Routing and Views};
+\node[box,left=23mm of v] (c) {CSV Import Utility};
+\node[box,right=23mm of v] (g) {Gemini SDK};
+\node[box,below=of v] (m) {CrimeReport Model};
+\node[box,below=of m] (db) {MySQL Database};
+\draw[arrow] (u)--(t);
+\draw[arrow] (t)--(v);
+\draw[arrow] (v)--(m);
+\draw[arrow] (m)--(db);
+\draw[arrow] (c)--(m);
+\draw[arrow] (v)--(g);
+\draw[arrow] (g)--(v);
+\end{tikzpicture}
+\caption{Three-layer system architecture with external AI service}
+\end{figure}
+
+\section{ER Diagram}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners,minimum width=55mm,align=left,fill=white}]
+\node[box] (r) {
+\textbf{CrimeReport}\\
+\rule{55mm}{0.4pt}\\
+PK id\\
+title\\
+description\\
+location\\
+date\_reported\\
+analysis\\
+report\_number\\
+city / crime\_domain\\
+victim age / gender\\
+weapon / police deployed\\
+case closed and closing date
+};
+\end{tikzpicture}
+\caption{Entity relationship representation}
+\end{figure}
+
+\section{Class Diagram}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[box/.style={draw,minimum width=42mm,minimum height=18mm,align=left}]
+\node[box] (model) {\textbf{CrimeReport}\\+ title\\+ description\\+ location\\+ date\_reported};
+\node[box,right=30mm of model] (view) {\textbf{Views}\\+ home()\\+ reports()\\+ report\_form()\\+ report\_detail()};
+\node[box,below=18mm of view] (gemini) {\textbf{Gemini Analysis}\\+ generate\_crime\_analysis()};
+\draw[-{Latex}] (view)--(model);
+\draw[-{Latex}] (view)--(gemini);
+\end{tikzpicture}
+\caption{Simplified class/module diagram}
+\end{figure}
+
+\section{Sequence Diagram}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=18mm,
+actor/.style={draw,rounded corners,minimum width=24mm,minimum height=8mm,align=center},
+line/.style={-{Latex[length=2mm]},thick}]
+\node[actor] (u) {User};
+\node[actor,right=of u] (b) {Browser};
+\node[actor,right=of b] (d) {Django};
+\node[actor,right=of d] (g) {Gemini};
+\node[actor,right=of g] (db) {Database};
+\draw[dashed] (u)--++(0,-65mm);
+\draw[dashed] (b)--++(0,-65mm);
+\draw[dashed] (d)--++(0,-65mm);
+\draw[dashed] (g)--++(0,-65mm);
+\draw[dashed] (db)--++(0,-65mm);
+\draw[line] ([yshift=-10mm]u.south) -- node[above,scale=.7]{submit} ([yshift=-10mm]b.south);
+\draw[line] ([yshift=-16mm]b.south) -- ([yshift=-16mm]d.south);
+\draw[line] ([yshift=-24mm]d.south) -- ([yshift=-24mm]db.south);
+\draw[line] ([yshift=-32mm]db.south) -- ([yshift=-32mm]d.south);
+\draw[line] ([yshift=-40mm]d.south) -- ([yshift=-40mm]g.south);
+\draw[line] ([yshift=-48mm]g.south) -- ([yshift=-48mm]d.south);
+\draw[line] ([yshift=-56mm]d.south) -- ([yshift=-56mm]b.south);
+\end{tikzpicture}
+\caption{Report submission and AI analysis sequence}
+\end{figure}
+
+\section{Activity Diagram}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=8mm,
+start/.style={circle,fill=projectdark,minimum size=5mm},
+stop/.style={circle,draw,fill=white,minimum size=5mm,double},
+act/.style={draw,rounded corners,align=center,minimum width=45mm,minimum height=9mm},
+dec/.style={draw,diamond,aspect=2,align=center,inner sep=1mm},
+arrow/.style={-{Latex[length=2mm]},thick}]
+\node[start] (s) {};
+\node[act,below=of s] (form) {Enter incident details};
+\node[dec,below=of form] (valid) {Valid?};
+\node[act,below=of valid] (save) {Save report};
+\node[dec,below=of save] (analysis) {Analyze?};
+\node[act,below=of analysis] (gemini) {Call Gemini};
+\node[act,below=of gemini] (result) {Save or display result};
+\node[stop,below=of result] (e) {};
+\draw[arrow] (s)--(form); \draw[arrow] (form)--(valid);
+\draw[arrow] (valid)--node[right]{Yes}(save);
+\draw[arrow] (valid.west)--++(-18mm,0) |- node[pos=.25,left]{No}(form.west);
+\draw[arrow] (save)--(analysis);
+\draw[arrow] (analysis)--node[right]{Yes}(gemini);
+\draw[arrow] (analysis.east)--++(18mm,0)|-(result.east);
+\draw[arrow] (gemini)--(result); \draw[arrow] (result)--(e);
+\end{tikzpicture}
+\caption{Report submission activity flow}
+\end{figure}
+
+\section{Use Case Diagram}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=12mm,
+actor/.style={draw,rounded corners,minimum width=28mm,minimum height=8mm},
+uc/.style={draw,ellipse,minimum width=38mm,minimum height=12mm,align=center}]
+\node[actor] (u) {Citizen / Reviewer};
+\node[uc,right=30mm of u,yshift=25mm] (submit) {Submit report};
+\node[uc,right=30mm of u] (browse) {Search and filter};
+\node[uc,right=30mm of u,yshift=-25mm] (view) {View report};
+\node[uc,right=68mm of u] (ai) {Generate AI analysis};
+\draw[-] (u)--(submit); \draw[-] (u)--(browse); \draw[-] (u)--(view);
+\draw[-] (u)--(ai); \draw[dashed] (view)--(ai);
+\end{tikzpicture}
+\caption{Use case diagram}
+\end{figure}
+
+% 10. Implementation & Testing
+\chapter{Implementation and Testing}
+\section{Modules}
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{>{\bfseries}p{35mm}X}
+\toprule
+Module & Purpose\\
+\midrule
+Home module & Displays the landing page and application introduction\\
+Report submission & Validates title, description, location and date; creates a record\\
+Report archive & Searches, combines filters and paginates records\\
+Report detail & Displays stored fields and requested AI analysis\\
+Gemini analysis & Sends factual incident details to Gemini and stores returned text\\
+CSV loader & Validates and batch imports historical dataset records\\
+Database model & Defines report fields and URL slug generation\\
+\bottomrule
+\end{tabularx}
+\caption{Major implementation modules}
+\end{table}
+
+\section{Testing Approach}
+Testing is based on Django's \texttt{TestCase} framework. It covers external
+Gemini API mocking, timeout and API error handling, combined report filters,
+pagination query preservation, future-date rejection, invalid-date rejection,
+separate analysis actions and persistence of successful or failed analysis.
+The Gemini client is patched in unit tests so tests do not require a live API
+key.
+
+\section{Testing Table}
+\begin{longtable}{>{\raggedright\arraybackslash}p{12mm}
+>{\raggedright\arraybackslash}p{43mm}
+>{\raggedright\arraybackslash}p{45mm}
+>{\raggedright\arraybackslash}p{24mm}}
+\toprule
+ID & Test scenario & Expected result & Status\\
+\midrule
+TC01 & Submit valid report & Record created and redirected to detail page & Pass\\
+TC02 & Submit future date & Date error shown; no record created & Pass\\
+TC03 & Submit invalid date & Validation error shown; no record created & Pass\\
+TC04 & Search and filter together & Only matching city/status records shown & Pass\\
+TC05 & Open page two of results & Remaining reports shown; filters preserved & Pass\\
+TC06 & Open report detail & `Analyze report` action shown; no API call yet & Pass\\
+TC07 & Analyze valid report & Gemini text is displayed and persisted & Pass\\
+TC08 & Gemini request times out & 30-second timeout message shown & Pass\\
+TC09 & Gemini API returns 404 & HTTP code and message shown & Pass\\
+TC10 & Gemini service unavailable & Report remains stored; error remains visible & Pass\\
+\bottomrule
+\end{longtable}
+
+% 11. Result & Discussion
+\chapter{Result and Discussion}
+\section{Screenshots}
+The following screenshots should be inserted from the running application:
+\begin{enumerate}
+\item Home page.
+\item Crime report submission form.
+\item Validation result for an invalid or future date.
+\item Report archive with search and filters.
+\item Report detail page before analysis.
+\item Gemini analysis result.
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox{0.86\textwidth}{\vspace{28mm}\centering
+\textbf{Insert Home Page Screenshot Here}\\[2mm]
+\texttt{Replace this placeholder with the captured image}
+\vspace{28mm}}}
+\caption{Application home page}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox{0.86\textwidth}{\vspace{28mm}\centering
+\textbf{Insert Report Submission Screenshot Here}\\[2mm]
+\texttt{Replace this placeholder with the captured image}
+\vspace{28mm}}}
+\caption{Crime report submission interface}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox{0.86\textwidth}{\vspace{28mm}\centering
+\textbf{Insert Report Archive Screenshot Here}\\[2mm]
+\texttt{Replace this placeholder with the captured image}
+\vspace{28mm}}}
+\caption{Searchable and filterable report archive}
+\end{figure}
+
+\section{Sample Analysis Results}
+A non-speculative sample prompt for a mobile-theft report could produce:
+\begin{quote}
+\textbf{Summary:} The report states that a mobile phone was stolen in Mumbai.
+The report provides a title, description, location and reported date.
+Missing details include the exact time and place, whether a police complaint
+was filed, and witness or evidence information. Neutral follow-up questions
+include asking for the exact incident location and any verifiable supporting
+details.
+\end{quote}
+This type of result summarizes supplied facts and avoids conclusions about
+guilt or the identity of a suspect. The actual output varies with the Gemini
+model and input data.
+
+The dataset analysis showed 40,160 records. The largest crime-domain category
+was Other Crime (22,948 records), followed by Violent Crime (11,472),
+Fire Accident (3,825) and Traffic Fatality (1,915). The leading cities in the
+supplied data were Delhi (5,400), Mumbai (4,415), Bangalore (3,588),
+Hyderabad (2,881) and Kolkata (2,518).
+
+% 12. Conclusion
+\chapter{Conclusion and Future Enhancements}
+\section{Conclusion}
+The AI Crime Report Analyzer demonstrates a practical web-based approach to
+recording and reviewing crime reports. It combines Django server-side
+development, MySQL storage, CSV dataset import and Gemini-assisted textual
+review. Validation and exception handling ensure that invalid entries are
+rejected and AI service failures do not prevent report submission. Search,
+filtering and pagination make the archive usable for larger datasets.
+
+\section{Future Enhancements}
+\begin{itemize}
+\item Add user authentication and role-based access control.
+\item Implement automated geographic mapping and trend dashboards.
+\item Add audit logs and report edit/version history.
+\item Introduce document or image attachment support.
+\item Improve AI prompts and allow response feedback or human review.
+\item Add multilingual support and accessibility enhancements.
+\item Deploy behind a production web server with secure environment secrets.
+\item Add monitoring for API usage, latency and failure rates.
+\end{itemize}
+
+% 13. Bibliography
+\chapter{Bibliography}
+\begin{enumerate}
+\item Django Software Foundation. \textit{Django Documentation}.
+\url{https://docs.djangoproject.com/}
+\item Google. \textit{Google Gemini API and Python SDK Documentation}.
+\url{https://ai.google.dev/}
+\item Oracle Corporation. \textit{MySQL Documentation}.
+\url{https://dev.mysql.com/doc/}
+\item Python Software Foundation. \textit{Python 3 Documentation}.
+\url{https://docs.python.org/3/}
+\item Tailwind Labs. \textit{Tailwind CSS Documentation}.
+\url{https://tailwindcss.com/}
+\item Project source code and supplied \texttt{crime\_dataset\_india.csv}.
+\end{enumerate}
+
+% 14. Examiner's Feedback Form
+\chapter{Examiner's Feedback Form}
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{>{\bfseries}p{55mm}X}
+\toprule
+Evaluation Area & Remarks / Marks\\
+\midrule
+Problem understanding & \rule{85mm}{0.4pt}\\[7mm]
+Requirements analysis & \rule{85mm}{0.4pt}\\[7mm]
+System design & \rule{85mm}{0.4pt}\\[7mm]
+Implementation & \rule{85mm}{0.4pt}\\[7mm]
+Testing and results & \rule{85mm}{0.4pt}\\[7mm]
+Documentation quality & \rule{85mm}{0.4pt}\\[7mm]
+Presentation / viva & \rule{85mm}{0.4pt}\\[7mm]
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vspace{18mm}
+\begin{tabularx}{\textwidth}{X X}
+\textbf{Total Marks:} \rule{45mm}{0.4pt} &
+\textbf{Grade:} \rule{45mm}{0.4pt}\\[16mm]
+\textbf{General Feedback:} &\\
+\multicolumn{2}{l}{\rule{150mm}{0.4pt}}\\[8mm]
+\multicolumn{2}{l}{\rule{150mm}{0.4pt}}\\[16mm]
+\textbf{Examiner Name:} \rule{45mm}{0.4pt} &
+\textbf{Signature:} \rule{45mm}{0.4pt}\\
+\end{tabularx}
+
+\end{document}

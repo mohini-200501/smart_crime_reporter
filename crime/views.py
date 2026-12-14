@@ -7,6 +7,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.utils import timezone
 from .models import CrimeReport
@@ -65,13 +66,17 @@ def home(request):
     return render(request, 'crime/home.html')
 
 
+def about(request):
+    return render(request, 'crime/about.html')
+
+
 @login_required
 def reports(request):
     search_query = request.GET.get('q', '').strip()
     city_filter = request.GET.get('city', '').strip()
     case_status = request.GET.get('case_status', '').strip()
 
-    report_list = CrimeReport.objects.all()
+    report_list = CrimeReport.objects.filter(submitted_by=request.user)
 
     if search_query:
         report_list = report_list.filter(
@@ -110,7 +115,7 @@ def reports(request):
         'search_query': search_query,
         'city_filter': city_filter,
         'case_status': case_status,
-        'cities': CrimeReport.objects.exclude(city='').values_list(
+        'cities': CrimeReport.objects.filter(submitted_by=request.user).exclude(city='').values_list(
             'city', flat=True
         ).distinct().order_by('city'),
         'previous_url': page_url(page_obj.previous_page_number())
@@ -151,7 +156,8 @@ def report_form(request):
             title=title,
             description=description,
             location=location,
-            date_reported=parsed_date_reported
+            date_reported=parsed_date_reported,
+            submitted_by=request.user,
         )
 
         return redirect('report_detail', slug=report.get_url_slug())
@@ -166,13 +172,19 @@ def report_detail(request, slug):
     except (IndexError, ValueError) as error:
         raise Http404 from error
 
-    report = get_object_or_404(CrimeReport, pk=report_id)
+    report = get_object_or_404(
+        CrimeReport,
+        pk=report_id,
+        submitted_by=request.user,
+    )
     if slug != report.get_url_slug():
         return redirect('report_detail', slug=report.get_url_slug())
 
     analysis_error = None
 
     if request.method == 'POST':
+        if not request.user.has_perm('crime.can_analyse'):
+            raise PermissionDenied
         try:
             report.analysis = generate_crime_analysis(
                 report.title,
@@ -188,4 +200,5 @@ def report_detail(request, slug):
     return render(request, 'crime/report_detail.html', {
         'report': report,
         'analysis_error': analysis_error,
+        'can_analyse': request.user.has_perm('crime.can_analyse'),
     })

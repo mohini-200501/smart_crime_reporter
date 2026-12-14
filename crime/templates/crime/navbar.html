@@ -23,10 +23,7 @@
             <a href="{% url 'reports' %}" class="rounded-lg px-3 py-2 font-medium text-slate-300 transition hover:bg-white/10 hover:text-white">
                 Reports
             </a>
-            <a href="#" class="rounded-lg px-3 py-2 font-medium text-slate-300 transition hover:bg-white/10 hover:text-white">
-                Cases
-            </a>
-            <a href="#" class="rounded-lg px-3 py-2 font-medium text-slate-300 transition hover:bg-white/10 hover:text-white">
+            <a href="{% url 'about' %}" class="rounded-lg px-3 py-2 font-medium text-slate-300 transition hover:bg-white/10 hover:text-white">
                 About
             </a>
             {% if user.is_authenticated %}

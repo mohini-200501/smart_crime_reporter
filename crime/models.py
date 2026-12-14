@@ -1,9 +1,17 @@
 from django.db import models
 from django.utils.text import slugify
+from django.conf import settings
 
 
 
 class CrimeReport(models.Model):
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='crime_reports',
+    )
     title = models.CharField(max_length=200)
     description = models.TextField()
     location = models.CharField(max_length=200)
@@ -24,6 +32,11 @@ class CrimeReport(models.Model):
     police_deployed = models.IntegerField(blank=True, null=True)
     case_closed = models.BooleanField(blank=True, null=True)
     date_case_closed = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        permissions = [
+            ('can_analyse', 'Can analyse crime reports'),
+        ]
 
     def get_url_slug(self):
         return f'{slugify(self.title) or "report"}-{self.pk}'

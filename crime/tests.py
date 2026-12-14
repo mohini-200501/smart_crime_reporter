@@ -3,7 +3,7 @@ from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
 from django.utils import timezone
 from google import genai
 
@@ -12,12 +12,31 @@ from .views import GeminiAPIError, generate_crime_analysis
 
 
 class LoginViewTests(TestCase):
+    def test_about_page_is_rendered(self):
+        response = self.client.get('/about/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'crime/about.html')
+        self.assertContains(response, 'About the platform')
+        self.assertContains(response, 'Responsible use')
+
     def test_login_page_is_rendered(self):
         response = self.client.get('/login/')
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'crime/login.html')
         self.assertContains(response, 'Welcome back')
+
+    def test_authenticated_user_is_redirected_away_from_login(self):
+        user = User.objects.create_user(
+            username='officer',
+            password='secure-pass-123',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get('/login/')
+
+        self.assertRedirects(response, '/')
 
     def test_valid_credentials_redirect_to_home(self):
         User.objects.create_user(username='officer', password='secure-pass-123')
@@ -119,11 +138,11 @@ class GeminiClientTests(TestCase):
 
 class ReportsViewTests(TestCase):
     def setUp(self):
-        user = User.objects.create_user(
+        self.user = User.objects.create_user(
             username='reports-officer',
             password='secure-pass-123',
         )
-        self.client.force_login(user)
+        self.client.force_login(self.user)
 
     def create_report(self, title, **kwargs):
         return CrimeReport.objects.create(
@@ -131,6 +150,7 @@ class ReportsViewTests(TestCase):
             description=kwargs.pop('description', 'Incident details'),
             location=kwargs.pop('location', 'Unknown'),
             date_reported=timezone.now(),
+            submitted_by=self.user,
             **kwargs,
         )
 
@@ -177,14 +197,34 @@ class ReportsViewTests(TestCase):
         self.assertEqual(next_page.context['page_obj'].number, 2)
         self.assertEqual(len(next_page.context['page_obj'].object_list), 2)
 
+    def test_report_archive_excludes_other_users_reports(self):
+        own_report = self.create_report('Own report')
+        other_user = User.objects.create_user(
+            username='other-officer',
+            password='secure-pass-123',
+        )
+        CrimeReport.objects.create(
+            title='Other report',
+            description='Incident details',
+            location='Unknown',
+            date_reported=timezone.now(),
+            submitted_by=other_user,
+        )
+
+        response = self.client.get('/reports/')
+
+        self.assertEqual(list(response.context['page_obj'].object_list), [own_report])
+
 
 class ReportFormGeminiTests(TestCase):
     def setUp(self):
-        user = User.objects.create_user(
+        self.user = User.objects.create_user(
             username='form-officer',
             password='secure-pass-123',
         )
-        self.client.force_login(user)
+        analyser_group = Group.objects.get(name='canAnalyse')
+        self.user.groups.add(analyser_group)
+        self.client.force_login(self.user)
 
     def test_future_reported_date_is_rejected(self):
         future_date = (timezone.localdate() + timedelta(days=1)).isoformat()
@@ -240,6 +280,7 @@ class ReportFormGeminiTests(TestCase):
             description='A phone was stolen.',
             location='Mumbai',
             date_reported=timezone.now(),
+            submitted_by=self.user,
         )
 
         with patch('crime.views.generate_crime_analysis') as analyze:
@@ -255,6 +296,7 @@ class ReportFormGeminiTests(TestCase):
             description='A phone was stolen.',
             location='Mumbai',
             date_reported=timezone.now(),
+            submitted_by=self.user,
         )
 
         with patch(
@@ -277,6 +319,7 @@ class ReportFormGeminiTests(TestCase):
             description='A phone was stolen.',
             location='Mumbai',
             date_reported=timezone.now(),
+            submitted_by=self.user,
         )
         with patch(
             'crime.views.generate_crime_analysis',
@@ -287,3 +330,36 @@ class ReportFormGeminiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Gemini is unavailable')
         self.assertEqual(CrimeReport.objects.count(), 1)
+
+    def test_user_without_permission_cannot_analyse_report(self):
+        report = CrimeReport.objects.create(
+            title='Theft',
+            description='A phone was stolen.',
+            location='Mumbai',
+            date_reported=timezone.now(),
+            submitted_by=self.user,
+        )
+        self.user.groups.clear()
+
+        response = self.client.post(f'/report/{report.get_url_slug()}/')
+
+        self.assertEqual(response.status_code, 403)
+        report.refresh_from_db()
+        self.assertEqual(report.analysis, '')
+
+    def test_user_cannot_open_another_users_report(self):
+        other_user = User.objects.create_user(
+            username='another-officer',
+            password='secure-pass-123',
+        )
+        report = CrimeReport.objects.create(
+            title='Private report',
+            description='Incident details',
+            location='Mumbai',
+            date_reported=timezone.now(),
+            submitted_by=other_user,
+        )
+
+        response = self.client.get(f'/report/{report.get_url_slug()}/')
+
+        self.assertEqual(response.status_code, 404)

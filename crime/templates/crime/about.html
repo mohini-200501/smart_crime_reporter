@@ -1,0 +1,168 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About | AI Crime Report Analyzer</title>
+    <link rel="stylesheet" href="{% static 'css/output.css' %}">
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    {% include "crime/navbar.html" %}
+
+    <main>
+        <section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-16">
+            <div class="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 px-6 py-10 text-white shadow-2xl shadow-slate-300 sm:px-10 lg:px-14 lg:py-14">
+                <div aria-hidden="true" class="absolute -right-20 -top-24 -z-10 size-80 rounded-full bg-cyan-400/20 blur-3xl"></div>
+                <p class="text-xs font-bold uppercase tracking-[0.18em] text-cyan-300">About the platform</p>
+                <h1 class="mt-4 max-w-3xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
+                    Organized crime reporting.<br>
+                    <span class="text-cyan-300">Clearer incident review.</span>
+                </h1>
+                <p class="mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
+                    AI Crime Report Analyzer With Similar Cases Finder is a Django-based workspace for submitting, storing, searching and reviewing crime reports. It combines structured information with optional AI-assisted summaries to make incident details easier to understand.
+                </p>
+            </div>
+        </section>
+
+        <section class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <p class="text-3xl font-bold text-slate-950">40,160</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-600">Historical dataset records</p>
+                </article>
+                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <p class="text-3xl font-bold text-slate-950">5+</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-600">Structured crime data categories</p>
+                </article>
+                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <p class="text-3xl font-bold text-slate-950">AI</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-600">Gemini-assisted incident review</p>
+                </article>
+                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <p class="text-3xl font-bold text-slate-950">Secure</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-600">Account-based report access</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
+            <div class="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+                <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700">Our purpose</p>
+                    <h2 class="mt-3 text-2xl font-bold tracking-tight text-slate-950">A practical tool for better-informed review</h2>
+                    <p class="mt-4 text-sm leading-7 text-slate-600">
+                        The system helps users submit complete incident records and provides a central archive for locating and comparing report details. Gemini analysis is intentionally neutral: it summarizes only the information supplied, highlights unclear areas, and suggests follow-up questions without deciding guilt or identifying suspects.
+                    </p>
+                </article>
+
+                <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-indigo-700">What you can do</p>
+                    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                        <div class="rounded-2xl bg-slate-50 p-4">
+                            <h3 class="font-bold text-slate-950">Submit reports</h3>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Record titles, descriptions, locations and reported dates with validation.</p>
+                        </div>
+                        <div class="rounded-2xl bg-slate-50 p-4">
+                            <h3 class="font-bold text-slate-950">Search the archive</h3>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Use text, city and case-status filters to find relevant reports quickly.</p>
+                        </div>
+                        <div class="rounded-2xl bg-slate-50 p-4">
+                            <h3 class="font-bold text-slate-950">Review AI summaries</h3>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Generate an optional Gemini review and retain the result with the report.</p>
+                        </div>
+                        <div class="rounded-2xl bg-slate-50 p-4">
+                            <h3 class="font-bold text-slate-950">Compare case details</h3>
+                            <p class="mt-2 text-sm leading-6 text-slate-600">Examine cities, crime types, weapons, victims, domains and case status.</p>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
+            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <p class="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700">How it works</p>
+                <h2 class="mt-3 text-2xl font-bold text-slate-950">From incident information to review</h2>
+                <div class="mt-7 grid gap-4 md:grid-cols-4">
+                    <article class="relative rounded-2xl border border-slate-200 p-5">
+                        <span class="grid size-9 place-items-center rounded-lg bg-cyan-50 text-sm font-bold text-cyan-800">01</span>
+                        <h3 class="mt-4 font-bold text-slate-950">Create account</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Sign in to access personal report and analysis features.</p>
+                    </article>
+                    <article class="relative rounded-2xl border border-slate-200 p-5">
+                        <span class="grid size-9 place-items-center rounded-lg bg-cyan-50 text-sm font-bold text-cyan-800">02</span>
+                        <h3 class="mt-4 font-bold text-slate-950">Submit details</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Enter the report title, description, location and date.</p>
+                    </article>
+                    <article class="relative rounded-2xl border border-slate-200 p-5">
+                        <span class="grid size-9 place-items-center rounded-lg bg-cyan-50 text-sm font-bold text-cyan-800">03</span>
+                        <h3 class="mt-4 font-bold text-slate-950">Browse cases</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Search, filter and browse reports with paginated results.</p>
+                    </article>
+                    <article class="relative rounded-2xl border border-slate-200 p-5">
+                        <span class="grid size-9 place-items-center rounded-lg bg-cyan-50 text-sm font-bold text-cyan-800">04</span>
+                        <h3 class="mt-4 font-bold text-slate-950">Review insight</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Request an optional AI review and verify it independently.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
+            <div class="grid gap-6 lg:grid-cols-2">
+                <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-indigo-700">Dataset</p>
+                    <h2 class="mt-3 text-2xl font-bold text-slate-950">Historical crime data</h2>
+                    <p class="mt-4 text-sm leading-7 text-slate-600">
+                        The supplied India crime dataset contains 40,160 records. It includes report numbers, occurrence and report dates, cities, crime descriptions, victim age and gender, weapons, crime domains, police deployment and case status.
+                    </p>
+                    <ul class="mt-5 space-y-3 text-sm text-slate-700">
+                        <li class="flex gap-3"><span class="mt-2 size-1.5 shrink-0 rounded-full bg-cyan-500"></span><span><strong>Other Crime:</strong> 22,948 records</span></li>
+                        <li class="flex gap-3"><span class="mt-2 size-1.5 shrink-0 rounded-full bg-cyan-500"></span><span><strong>Violent Crime:</strong> 11,472 records</span></li>
+                        <li class="flex gap-3"><span class="mt-2 size-1.5 shrink-0 rounded-full bg-cyan-500"></span><span><strong>Fire Accident:</strong> 3,825 records</span></li>
+                        <li class="flex gap-3"><span class="mt-2 size-1.5 shrink-0 rounded-full bg-cyan-500"></span><span><strong>Traffic Fatality:</strong> 1,915 records</span></li>
+                    </ul>
+                </article>
+
+                <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-indigo-700">Technology</p>
+                    <h2 class="mt-3 text-2xl font-bold text-slate-950">Built for a clear workflow</h2>
+                    <dl class="mt-5 divide-y divide-slate-100 text-sm">
+                        <div class="grid grid-cols-[110px_1fr] gap-4 py-3"><dt class="font-bold text-slate-950">Backend</dt><dd class="text-slate-600">Python and Django</dd></div>
+                        <div class="grid grid-cols-[110px_1fr] gap-4 py-3"><dt class="font-bold text-slate-950">Database</dt><dd class="text-slate-600">SQLite in development / Django relational models</dd></div>
+                        <div class="grid grid-cols-[110px_1fr] gap-4 py-3"><dt class="font-bold text-slate-950">Interface</dt><dd class="text-slate-600">Django templates, Tailwind CSS and JavaScript</dd></div>
+                        <div class="grid grid-cols-[110px_1fr] gap-4 py-3"><dt class="font-bold text-slate-950">AI service</dt><dd class="text-slate-600">Google Gemini SDK with a valid API key</dd></div>
+                        <div class="grid grid-cols-[110px_1fr] gap-4 py-3"><dt class="font-bold text-slate-950">Dataset tools</dt><dd class="text-slate-600">CSV validation and batch import</dd></div>
+                    </dl>
+                </article>
+            </div>
+        </section>
+
+        <section class="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
+            <div class="rounded-3xl border border-amber-200 bg-amber-50 p-6 sm:p-8">
+                <p class="text-xs font-bold uppercase tracking-[0.18em] text-amber-800">Responsible use</p>
+                <h2 class="mt-3 text-xl font-bold text-slate-950">AI output is assistance, not a legal conclusion</h2>
+                <p class="mt-3 max-w-4xl text-sm leading-7 text-slate-700">
+                    Reports and AI-generated summaries can contain incomplete or inaccurate information. Always verify details independently, protect personal data, and use the platform only for lawful informational and administrative purposes. Crime analysis should never be used as the sole basis for enforcement, prosecution or guilt determinations.
+                </p>
+            </div>
+        </section>
+
+        <section class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+            <div class="flex flex-col gap-5 rounded-3xl bg-slate-950 px-6 py-8 text-white sm:flex-row sm:items-center sm:justify-between sm:px-8">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-cyan-300">Get started</p>
+                    <h2 class="mt-2 text-2xl font-bold">Create a clearer incident record.</h2>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <a href="{% url 'report_form' %}" class="inline-flex items-center rounded-xl bg-cyan-300 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200">Submit a report</a>
+                    <a href="{% url 'reports' %}" class="inline-flex items-center rounded-xl border border-slate-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10">View reports</a>
+                </div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

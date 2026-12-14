@@ -43,6 +43,52 @@
                 <p class="mt-4 text-xs leading-5 text-slate-500">AI-generated content may be inaccurate. Verify details independently; this analysis is not a legal conclusion.</p>
             {% endif %}
 
+            {% if similar_cases_error or similar_cases or report.analysis %}
+                <h2 class="mt-8 text-lg font-bold text-slate-950">Similar cases</h2>
+                <p class="mt-1 text-sm text-slate-500">Past incidents Gemini found to resemble this report, and why.</p>
+            {% endif %}
+            {% if similar_cases_error %}
+                <p role="status" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">{{ similar_cases_error }}</p>
+            {% elif similar_cases %}
+                <ol class="mt-4 space-y-4">
+                    {% for match in similar_cases %}
+                        <li class="rounded-xl border border-slate-200 p-5">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <h3 class="font-semibold text-slate-950">
+                                        {% if match.can_open %}
+                                            <a href="{% url 'report_detail' slug=match.case.get_url_slug %}" class="underline-offset-2 hover:underline">{{ match.case.title }}</a>
+                                        {% else %}
+                                            {{ match.case.title }}
+                                        {% endif %}
+                                    </h3>
+                                    <p class="mt-1 text-xs text-slate-500">
+                                        {{ match.case.city|default:match.case.location }}
+                                        &middot; {{ match.case.date_reported|date:"M j, Y" }}
+                                        {% if match.case.weapon_used %}&middot; Weapon: {{ match.case.weapon_used }}{% endif %}
+                                        &middot;
+                                        {% if match.case.case_closed is True %}Closed{% elif match.case.case_closed is False %}Open{% else %}Status unknown{% endif %}
+                                    </p>
+                                </div>
+                                <span class="rounded-full bg-cyan-50 px-3 py-1 text-xs font-bold text-cyan-800">{{ match.similarity_score }}% match</span>
+                            </div>
+                            {% if match.matching_points %}
+                                <ul class="mt-3 flex flex-wrap gap-2">
+                                    {% for point in match.matching_points %}
+                                        <li class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-700">{{ point }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                            {% if match.reason %}
+                                <p class="mt-3 text-sm leading-6 text-slate-700">{{ match.reason }}</p>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% elif report.analysis %}
+                <p class="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">No similar cases were found for this report.</p>
+            {% endif %}
+
             {% if can_analyse %}
                 <form method="post" class="mt-6" data-analysis-form>
                     {% csrf_token %}
@@ -50,7 +96,7 @@
                         {% if report.analysis %}Analyze again{% else %}Analyze report{% endif %}
                     </button>
                     <p data-analysis-status role="status" aria-live="polite" class="mt-3 hidden text-sm text-slate-600">
-                        Analyzing your report. This can take up to 30 seconds.
+                        Analyzing your report and searching for similar cases. This can take up to a minute.
                     </p>
                 </form>
             {% else %}

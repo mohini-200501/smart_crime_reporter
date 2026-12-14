@@ -141,3 +141,12 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+
+# Show Gemini call timings (crime.views INFO logs) in the runserver console.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'loggers': {'crime': {'handlers': ['console'], 'level': 'INFO'}},
+}

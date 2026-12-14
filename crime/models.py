@@ -17,6 +17,8 @@ class CrimeReport(models.Model):
     location = models.CharField(max_length=200)
     date_reported = models.DateTimeField()
     analysis = models.TextField(blank=True)
+    # Gemini-ranked similar cases: [{case_id, similarity_score, matching_points, reason}]
+    similar_cases = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     report_number = models.IntegerField(blank=True, null=True)

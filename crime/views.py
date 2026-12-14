@@ -1,20 +1,31 @@
+import json
 import logging
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from google import genai
+# The Interactions API raises its own error classes, separate from genai.errors.
+from google.genai import _interactions_errors as interactions_errors
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import (
+    Case, ExpressionWrapper, IntegerField, Q, Value, When,
+)
 from django.utils import timezone
 from .models import CrimeReport
 
 
 logger = logging.getLogger(__name__)
 ANALYSIS_TIMEOUT_SECONDS = 30
+GEMINI_MODEL = 'gemini-3.8-flash'
+# How many database candidates Gemini compares, and how many matches it keeps.
+SIMILAR_CANDIDATE_LIMIT = 40
+SIMILAR_RESULT_LIMIT = 5
 
 
 class GeminiAPIError(Exception):
@@ -38,14 +49,36 @@ def generate_crime_analysis(title, description, location, date_reported):
         f'Date reported: {date_reported}'
     )
 
+    return call_gemini(api_key, prompt, thinking_level='low', label='summary')
+
+
+def call_gemini(
+    api_key, prompt, json_schema=None, thinking_level='low', label='gemini',
+):
+    """Send one prompt to Gemini and return its text (or parsed JSON).
+
+    Flash models "think" before answering unless told otherwise, and that
+    hidden reasoning is most of the wait. These tasks are simple
+    classification and comparison, so a low thinking level is enough.
+    """
+    request = {
+        'model': GEMINI_MODEL,
+        'input': prompt,
+        'timeout': ANALYSIS_TIMEOUT_SECONDS,
+        'generation_config': {'thinking_level': thinking_level},
+    }
+    if json_schema is not None:
+        request['response_format'] = {
+            'type': 'text',
+            'mime_type': 'application/json',
+            'schema': json_schema,
+        }
+
     try:
         client = genai.Client(api_key=api_key)
-        interaction = client.interactions.create(
-            model='gemini-3.8-flash',
-            input=prompt,
-            timeout=ANALYSIS_TIMEOUT_SECONDS,
-        )
-    except TimeoutError as error:
+        started = time.monotonic()
+        interaction = client.interactions.create(**request)
+    except (TimeoutError, interactions_errors.APITimeoutError) as error:
         raise GeminiAPIError(
             'Gemini analysis timed out after '
             f'{ANALYSIS_TIMEOUT_SECONDS} seconds. Please try again.'
@@ -55,11 +88,273 @@ def generate_crime_analysis(title, description, location, date_reported):
             f'Gemini API returned HTTP {error.code}: '
             f'{error.message or "Unknown API error."}'
         ) from error
+    except interactions_errors.APIError as error:
+        status = getattr(error, 'status_code', None)
+        prefix = f'HTTP {status}' if status else 'an error'
+        raise GeminiAPIError(
+            f'Gemini API returned {prefix}: {error.message}'
+        ) from error
 
-    analysis = interaction.output_text
-    if not isinstance(analysis, str) or not analysis.strip():
+    usage = getattr(interaction, 'usage', None)
+    logger.info(
+        'Gemini %s call took %.1fs (input %s, thinking %s, output %s tokens)',
+        label,
+        time.monotonic() - started,
+        getattr(usage, 'total_input_tokens', '?'),
+        getattr(usage, 'total_thought_tokens', '?'),
+        getattr(usage, 'total_output_tokens', '?'),
+    )
+
+    output = interaction.output_text
+    if not isinstance(output, str) or not output.strip():
         raise GeminiAPIError('Gemini returned an empty analysis.')
-    return analysis.strip()
+    if json_schema is None:
+        return output.strip()
+    try:
+        return json.loads(output)
+    except json.JSONDecodeError as error:
+        raise GeminiAPIError('Gemini returned malformed JSON.') from error
+
+
+def get_api_key():
+    api_key = os.getenv('GEMINI_API_KEY')
+    if not api_key:
+        raise GeminiAPIError('The Gemini API key is not configured.')
+    return api_key
+
+
+def distinct_values(field):
+    return sorted(
+        CrimeReport.objects.exclude(**{field: ''})
+        .values_list(field, flat=True)
+        .distinct()
+    )
+
+
+def extract_case_profile(api_key, report):
+    """Map a free-text report onto the dataset's crime types, cities and weapons.
+
+    Reports loaded from the dataset already carry these fields, so Gemini is
+    only asked for reports that users typed in themselves.
+    """
+    if report.crime_description and report.city:
+        return {
+            'crime_types': [report.crime_description],
+            'city': report.city,
+            'weapon': report.weapon_used,
+        }
+
+    crime_types = distinct_values('crime_description')
+    cities = distinct_values('city')
+    weapons = distinct_values('weapon_used')
+    if not crime_types:
+        return {'crime_types': [], 'city': '', 'weapon': ''}
+
+    schema = {
+        'type': 'object',
+        'properties': {
+            'crime_types': {
+                'type': 'array',
+                'items': {'type': 'string', 'enum': crime_types},
+                'maxItems': 3,
+                'description': 'Most likely crime categories, best first.',
+            },
+            'city': {
+                'type': 'string',
+                'enum': cities + ['UNKNOWN'],
+                'description': 'Matching city, or UNKNOWN if none fits.',
+            },
+            'weapon': {
+                'type': 'string',
+                'enum': weapons + ['UNKNOWN'],
+                'description': 'Weapon mentioned, or UNKNOWN if not stated.',
+            },
+        },
+        'required': ['crime_types', 'city', 'weapon'],
+    }
+    prompt = (
+        'Classify this incident report using only the allowed values in the '
+        'response schema. Choose the crime categories that best describe the '
+        'reported facts. Use UNKNOWN when the city or weapon is not '
+        'stated.\n\n'
+        f'Title: {report.title}\n'
+        f'Description: {report.description}\n'
+        f'Location: {report.location}'
+    )
+    profile = call_gemini(
+        api_key, prompt, schema, thinking_level='low', label='classify',
+    )
+    return {
+        'crime_types': [
+            value for value in profile.get('crime_types', [])
+            if value in crime_types
+        ],
+        'city': profile.get('city') if profile.get('city') in cities else '',
+        'weapon': (
+            profile.get('weapon') if profile.get('weapon') in weapons else ''
+        ),
+    }
+
+
+def find_candidate_cases(report, profile, limit=SIMILAR_CANDIDATE_LIMIT):
+    """Pre-filter the database so Gemini only compares a small shortlist."""
+    if not profile['crime_types'] and not profile['city']:
+        return []
+
+    candidates = CrimeReport.objects.exclude(pk=report.pk)
+    if profile['crime_types']:
+        candidates = candidates.filter(
+            crime_description__in=profile['crime_types']
+        )
+    else:
+        candidates = candidates.filter(city=profile['city'])
+
+    # Rank the shortlist: best crime type match, then same city, then weapon.
+    score = Value(0)
+    if profile['crime_types']:
+        score = score + Case(
+            When(crime_description=profile['crime_types'][0], then=Value(4)),
+            default=Value(0),
+        )
+    if profile['city']:
+        score = score + Case(
+            When(city=profile['city'], then=Value(2)), default=Value(0)
+        )
+    if profile['weapon']:
+        score = score + Case(
+            When(weapon_used=profile['weapon'], then=Value(1)),
+            default=Value(0),
+        )
+    candidates = candidates.annotate(
+        match_score=ExpressionWrapper(score, output_field=IntegerField())
+    )
+    return list(
+        candidates.order_by('-match_score', '-date_reported', '-pk')[:limit]
+    )
+
+
+def describe_case(case):
+    def fmt(value):
+        return value.strftime('%Y-%m-%d %H:%M') if value else 'unknown'
+
+    status = {True: 'closed', False: 'open'}.get(case.case_closed, 'unknown')
+    return (
+        f'[case_id={case.pk}] {case.title}\n'
+        f'  crime type: {case.crime_description or "unknown"}; '
+        f'domain: {case.crime_domain or "unknown"}; '
+        f'city: {case.city or case.location or "unknown"}; '
+        f'weapon: {case.weapon_used or "unknown"}; '
+        f'victim: {case.victim_age or "?"} / {case.victim_gender or "?"}; '
+        f'occurred: {fmt(case.time_of_occurrence or case.date_of_occurrence)}; '
+        f'reported: {fmt(case.date_reported)}; status: {status}\n'
+        f'  description: {case.description[:300]}'
+    )
+
+
+def rank_similar_cases(api_key, report, candidates):
+    """Ask Gemini which shortlisted cases resemble the report, and why."""
+    if not candidates:
+        return []
+
+    schema = {
+        'type': 'object',
+        'properties': {
+            'matches': {
+                'type': 'array',
+                'maxItems': SIMILAR_RESULT_LIMIT,
+                'items': {
+                    'type': 'object',
+                    'properties': {
+                        'case_id': {'type': 'integer'},
+                        'similarity_score': {
+                            'type': 'integer',
+                            'minimum': 0,
+                            'maximum': 100,
+                        },
+                        'matching_points': {
+                            'type': 'array',
+                            'items': {'type': 'string'},
+                            'maxItems': 4,
+                        },
+                        'reason': {'type': 'string'},
+                    },
+                    'required': [
+                        'case_id', 'similarity_score', 'matching_points',
+                        'reason',
+                    ],
+                },
+            },
+        },
+        'required': ['matches'],
+    }
+    prompt = (
+        'You help crime analysts spot related incidents. Compare the NEW '
+        'REPORT with each CANDIDATE CASE and return up to '
+        f'{SIMILAR_RESULT_LIMIT} candidates that are genuinely similar, most '
+        'similar first. Consider crime type, method, weapon, location, '
+        'timing (time of day, date proximity) and victim profile. For each '
+        'match give short matching_points (e.g. "Same city: Pune", "Both at '
+        'night") and a one or two sentence reason explaining the similarity. '
+        'Only use facts present in the data; do not speculate about suspects '
+        'or guilt. Use only case_id values from the candidate list. Return an '
+        'empty list if nothing is meaningfully similar.\n\n'
+        'NEW REPORT\n'
+        f'{describe_case(report)}\n'
+        f'  location: {report.location}\n\n'
+        'CANDIDATE CASES\n'
+        + '\n'.join(describe_case(case) for case in candidates)
+    )
+    result = call_gemini(
+        api_key, prompt, schema, thinking_level='low', label='rank',
+    )
+
+    candidate_ids = {case.pk for case in candidates}
+    matches, seen = [], set()
+    for match in result.get('matches', []):
+        case_id = match.get('case_id')
+        if case_id not in candidate_ids or case_id in seen:
+            continue
+        seen.add(case_id)
+        try:
+            score = max(0, min(100, int(match.get('similarity_score', 0))))
+        except (TypeError, ValueError):
+            score = 0
+        matches.append({
+            'case_id': case_id,
+            'similarity_score': score,
+            'matching_points': [
+                str(point) for point in match.get('matching_points', [])
+            ][:4],
+            'reason': str(match.get('reason', '')).strip(),
+        })
+    matches.sort(key=lambda match: match['similarity_score'], reverse=True)
+    return matches[:SIMILAR_RESULT_LIMIT]
+
+
+def find_similar_cases(report):
+    api_key = get_api_key()
+    profile = extract_case_profile(api_key, report)
+    candidates = find_candidate_cases(report, profile)
+    return rank_similar_cases(api_key, report, candidates)
+
+
+def load_similar_cases(report, user):
+    """Join stored Gemini matches with the current database rows."""
+    matches = report.similar_cases or []
+    cases = CrimeReport.objects.in_bulk(
+        [match['case_id'] for match in matches]
+    )
+    results = []
+    for match in matches:
+        case = cases.get(match['case_id'])
+        if case is None:
+            continue
+        results.append({
+            **match,
+            'case': case,
+            'can_open': case.submitted_by_id == user.pk,
+        })
+    return results
 
 
 def home(request):
@@ -181,24 +476,38 @@ def report_detail(request, slug):
         return redirect('report_detail', slug=report.get_url_slug())
 
     analysis_error = None
+    similar_cases_error = None
 
     if request.method == 'POST':
         if not request.user.has_perm('crime.can_analyse'):
             raise PermissionDenied
-        try:
-            report.analysis = generate_crime_analysis(
+        # The summary needs no database access, so it runs alongside the
+        # similar-case search to keep the wait short.
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            summary_future = executor.submit(
+                generate_crime_analysis,
                 report.title,
                 report.description,
                 report.location,
                 report.date_reported,
             )
-            report.save(update_fields=['analysis'])
-        except GeminiAPIError as error:
-            logger.warning('Crime analysis unavailable: %s', error)
-            analysis_error = str(error)
+            try:
+                report.similar_cases = find_similar_cases(report)
+                report.save(update_fields=['similar_cases'])
+            except GeminiAPIError as error:
+                logger.warning('Similar case search unavailable: %s', error)
+                similar_cases_error = str(error)
+            try:
+                report.analysis = summary_future.result()
+                report.save(update_fields=['analysis'])
+            except GeminiAPIError as error:
+                logger.warning('Crime analysis unavailable: %s', error)
+                analysis_error = str(error)
 
     return render(request, 'crime/report_detail.html', {
         'report': report,
         'analysis_error': analysis_error,
+        'similar_cases': load_similar_cases(report, request.user),
+        'similar_cases_error': similar_cases_error,
         'can_analyse': request.user.has_perm('crime.can_analyse'),
     })

@@ -8,7 +8,12 @@ from django.utils import timezone
 from google import genai
 
 from .models import CrimeReport
-from .views import GeminiAPIError, generate_crime_analysis
+from .views import (
+    GeminiAPIError,
+    find_candidate_cases,
+    find_similar_cases,
+    generate_crime_analysis,
+)
 
 
 class LoginViewTests(TestCase):
@@ -363,3 +368,156 @@ class ReportFormGeminiTests(TestCase):
         response = self.client.get(f'/report/{report.get_url_slug()}/')
 
         self.assertEqual(response.status_code, 404)
+
+
+class SimilarCasesTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='similar-officer',
+            password='secure-pass-123',
+        )
+        self.user.groups.add(Group.objects.get(name='canAnalyse'))
+        self.client.force_login(self.user)
+
+    def create_case(self, title, **kwargs):
+        return CrimeReport.objects.create(
+            title=title,
+            description=kwargs.pop('description', title),
+            location=kwargs.pop('location', kwargs.get('city', 'Unknown')),
+            date_reported=timezone.now(),
+            **kwargs,
+        )
+
+    def test_candidates_rank_type_then_city_then_weapon(self):
+        report = self.create_case('New', submitted_by=self.user)
+        best = self.create_case(
+            'Pune robbery knife', crime_description='ROBBERY',
+            city='Pune', weapon_used='Knife',
+        )
+        same_city = self.create_case(
+            'Pune robbery', crime_description='ROBBERY', city='Pune',
+            weapon_used='Firearm',
+        )
+        other_city = self.create_case(
+            'Delhi robbery', crime_description='ROBBERY', city='Delhi',
+        )
+        self.create_case(
+            'Pune fraud', crime_description='FRAUD', city='Pune',
+        )
+
+        candidates = find_candidate_cases(report, {
+            'crime_types': ['ROBBERY'], 'city': 'Pune', 'weapon': 'Knife',
+        })
+
+        self.assertEqual(candidates, [best, same_city, other_city])
+
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch('crime.views.call_gemini')
+    def test_similar_cases_drop_ids_gemini_was_not_given(self, call_gemini):
+        report = self.create_case(
+            'Phone snatched near station',
+            description='Two men on a bike snatched my phone at knifepoint.',
+            location='Pune station',
+            submitted_by=self.user,
+        )
+        match = self.create_case(
+            'Report 7: ROBBERY', crime_description='ROBBERY', city='Pune',
+            weapon_used='Knife',
+        )
+        call_gemini.side_effect = [
+            {'crime_types': ['ROBBERY'], 'city': 'Pune', 'weapon': 'Knife'},
+            {'matches': [
+                {'case_id': 99999, 'similarity_score': 90,
+                 'matching_points': ['x'], 'reason': 'invented'},
+                {'case_id': match.pk, 'similarity_score': 140,
+                 'matching_points': ['Same city: Pune', 'Knife used'],
+                 'reason': 'Both are knife robberies in Pune.'},
+            ]},
+        ]
+
+        results = find_similar_cases(report)
+
+        self.assertEqual(results, [{
+            'case_id': match.pk,
+            'similarity_score': 100,
+            'matching_points': ['Same city: Pune', 'Knife used'],
+            'reason': 'Both are knife robberies in Pune.',
+        }])
+        rank_prompt = call_gemini.call_args_list[1].args[1]
+        self.assertIn(f'case_id={match.pk}', rank_prompt)
+        self.assertIn('knifepoint', rank_prompt)
+
+    def test_analyze_shows_similar_cases_with_reasons(self):
+        report = self.create_case('Theft', submitted_by=self.user)
+        other = self.create_case(
+            'Report 5: ROBBERY', crime_description='ROBBERY', city='Pune',
+        )
+        with patch(
+            'crime.views.generate_crime_analysis', return_value='Summary',
+        ), patch('crime.views.find_similar_cases', return_value=[{
+            'case_id': other.pk, 'similarity_score': 82,
+            'matching_points': ['Same city: Pune'],
+            'reason': 'Both happened in Pune at night.',
+        }]):
+            response = self.client.post(f'/report/{report.get_url_slug()}/')
+
+        self.assertContains(response, 'Report 5: ROBBERY')
+        self.assertContains(response, '82% match')
+        self.assertContains(response, 'Both happened in Pune at night.')
+        report.refresh_from_db()
+        self.assertEqual(report.similar_cases[0]['case_id'], other.pk)
+
+        # Saved matches still show on a later visit.
+        response = self.client.get(f'/report/{report.get_url_slug()}/')
+        self.assertContains(response, 'Both happened in Pune at night.')
+
+    def test_similar_case_failure_still_saves_summary(self):
+        report = self.create_case('Theft', submitted_by=self.user)
+        with patch(
+            'crime.views.generate_crime_analysis', return_value='Summary',
+        ), patch(
+            'crime.views.find_similar_cases',
+            side_effect=GeminiAPIError('Similar search failed'),
+        ):
+            response = self.client.post(f'/report/{report.get_url_slug()}/')
+
+        self.assertContains(response, 'Similar search failed')
+        report.refresh_from_db()
+        self.assertEqual(report.analysis, 'Summary')
+
+
+class InteractionsErrorTests(TestCase):
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch('crime.views.genai.Client')
+    def test_interactions_bad_request_becomes_gemini_error(self, client_factory):
+        import httpx2 as httpx
+        from google.genai import _interactions_errors
+
+        request = httpx.Request('POST', 'https://example.test')
+        response = httpx.Response(400, request=request)
+        client_factory.return_value.interactions.create.side_effect = (
+            _interactions_errors.BadRequestError(
+                'Bad schema', response=response, body=None,
+            )
+        )
+
+        with self.assertRaisesRegex(GeminiAPIError, 'HTTP 400: Bad schema'):
+            generate_crime_analysis(
+                'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
+            )
+
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch('crime.views.genai.Client')
+    def test_json_request_does_not_send_v1beta_only_fields(self, client_factory):
+        from .views import call_gemini
+
+        client = client_factory.return_value
+        client.interactions.create.return_value.output_text = '{"ok": true}'
+
+        self.assertEqual(
+            call_gemini('test-key', 'prompt', {'type': 'object'}), {'ok': True}
+        )
+        request = client.interactions.create.call_args.kwargs
+        self.assertNotIn('response_mime_type', request)
+        self.assertEqual(request['response_format']['mime_type'], 'application/json')
+

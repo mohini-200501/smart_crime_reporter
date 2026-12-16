@@ -1,13 +1,15 @@
 import os
+from io import StringIO
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
+from django.core.management import call_command
 from django.test import TestCase
 from django.contrib.auth.models import Group, User
 from django.utils import timezone
 from google import genai
 
-from .models import CrimeReport
+from .models import CrimeReport, LegalSection
 from .views import (
     GeminiAPIError,
     find_candidate_cases,
@@ -598,4 +600,58 @@ class RateLimitTests(TestCase):
             )
         options = client_factory.call_args.kwargs['http_options']
         self.assertEqual(options.retry_options.attempts, 1)
+
+
+class LegalSectionsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command('load_legal_sections', stdout=StringIO())
+
+    def test_loader_imports_every_section_and_is_idempotent(self):
+        total = LegalSection.objects.count()
+        self.assertGreater(total, 0)
+
+        call_command('load_legal_sections', stdout=StringIO())
+
+        self.assertEqual(LegalSection.objects.count(), total)
+
+    def test_sections_sort_numerically_not_alphabetically(self):
+        numbers = list(LegalSection.objects.values_list('section_sort', flat=True))
+        self.assertEqual(numbers, sorted(numbers))
+        self.assertEqual(LegalSection.objects.get(section_number='61').section_sort, 61)
+
+    def test_page_is_public_and_groups_sections_by_category(self):
+        response = self.client.get('/legal-sections/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'crime/legal_sections.html')
+        self.assertContains(response, 'Offences Against Property')
+        self.assertContains(response, 'BNS 103')
+        self.assertContains(response, 'For reference only')
+        self.assertEqual(response.context['result_count'], LegalSection.objects.count())
+
+    def test_search_by_old_ipc_number_finds_bns_section(self):
+        response = self.client.get('/legal-sections/', {'q': '302'})
+
+        sections = [s for g in response.context['groups'] for s in g['sections']]
+        self.assertIn('103', [s.section_number for s in sections])
+        self.assertContains(response, 'Old IPC 302')
+
+    def test_category_filter_limits_results(self):
+        response = self.client.get('/legal-sections/', {'category': 'property'})
+
+        groups = response.context['groups']
+        self.assertEqual([g['key'] for g in groups], ['property'])
+        self.assertNotContains(response, 'BNS 103')
+
+    def test_unknown_category_is_ignored(self):
+        response = self.client.get('/legal-sections/', {'category': 'nope'})
+
+        self.assertEqual(response.context['active_category'], '')
+        self.assertEqual(response.context['result_count'], LegalSection.objects.count())
+
+    def test_navbar_links_to_legal_sections(self):
+        response = self.client.get('/')
+
+        self.assertContains(response, 'href="/legal-sections/"')
 

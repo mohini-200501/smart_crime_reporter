@@ -14,10 +14,10 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied
 from django.db.models import (
-    Case, ExpressionWrapper, IntegerField, Q, Value, When,
+    Case, Count, ExpressionWrapper, IntegerField, Q, Value, When,
 )
 from django.utils import timezone
-from .models import CrimeReport
+from .models import CrimeReport, LegalSection
 
 
 logger = logging.getLogger(__name__)
@@ -383,6 +383,51 @@ def home(request):
 
 def about(request):
     return render(request, 'crime/about.html')
+
+
+def legal_sections(request):
+    search_query = request.GET.get('q', '').strip()
+    category = request.GET.get('category', '').strip()
+    category_labels = dict(LegalSection.CATEGORY_CHOICES)
+    if category not in category_labels:
+        category = ''
+
+    all_sections = LegalSection.objects.all()
+    sections = all_sections
+    if search_query:
+        sections = sections.filter(
+            Q(section_number__iexact=search_query)
+            | Q(ipc_section__icontains=search_query)
+            | Q(title__icontains=search_query)
+            | Q(description__icontains=search_query)
+        )
+    if category:
+        sections = sections.filter(category=category)
+
+    grouped = {}
+    for section in sections:
+        grouped.setdefault(section.category, []).append(section)
+
+    counts = dict(
+        all_sections.order_by().values_list('category').annotate(total=Count('pk'))
+    )
+
+    return render(request, 'crime/legal_sections.html', {
+        'search_query': search_query,
+        'active_category': category,
+        'categories': [
+            {'key': key, 'label': label, 'count': counts.get(key, 0)}
+            for key, label in LegalSection.CATEGORY_CHOICES
+        ],
+        'groups': [
+            {'key': key, 'label': label, 'sections': grouped[key]}
+            for key, label in LegalSection.CATEGORY_CHOICES
+            if key in grouped
+        ],
+        'result_count': sum(len(items) for items in grouped.values()),
+        'total_sections': all_sections.count(),
+        'new_in_bns_count': all_sections.filter(ipc_section='').count(),
+    })
 
 
 @login_required

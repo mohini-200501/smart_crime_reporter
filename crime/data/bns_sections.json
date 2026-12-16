@@ -1,0 +1,426 @@
+[
+  {
+    "section_number": "100",
+    "ipc_section": "299",
+    "title": "Culpable homicide",
+    "category": "human_body",
+    "description": "Causing death by an act done with the intention of causing death, or of causing bodily injury likely to cause death, or with the knowledge that the act is likely to cause death.",
+    "punishment": "See Section 105."
+  },
+  {
+    "section_number": "101",
+    "ipc_section": "300",
+    "title": "Murder",
+    "category": "human_body",
+    "description": "Defines when culpable homicide amounts to murder, together with the exceptions under which it does not.",
+    "punishment": "See Section 103."
+  },
+  {
+    "section_number": "103",
+    "ipc_section": "302",
+    "title": "Punishment for murder",
+    "category": "human_body",
+    "description": "Punishment for murder. Sub-section (2) covers murder committed by a group of five or more persons acting together on grounds such as race, caste, community, sex or religion (mob lynching).",
+    "punishment": "Death or imprisonment for life, and fine."
+  },
+  {
+    "section_number": "105",
+    "ipc_section": "304",
+    "title": "Punishment for culpable homicide not amounting to murder",
+    "category": "human_body",
+    "description": "Punishment where a death is caused that is culpable homicide but does not amount to murder.",
+    "punishment": "Imprisonment for life, or imprisonment of 5 to 10 years, and fine, depending on intention or knowledge."
+  },
+  {
+    "section_number": "106",
+    "ipc_section": "304A",
+    "title": "Causing death by negligence",
+    "category": "human_body",
+    "description": "Causing the death of a person by a rash or negligent act not amounting to culpable homicide. Sub-section (2) covers fleeing the scene after rash or negligent driving (hit and run).",
+    "punishment": "Up to 5 years and fine; up to 10 years and fine for hit and run under sub-section (2)."
+  },
+  {
+    "section_number": "108",
+    "ipc_section": "306",
+    "title": "Abetment of suicide",
+    "category": "human_body",
+    "description": "Abetting the commission of suicide by any person.",
+    "punishment": "Up to 10 years and fine."
+  },
+  {
+    "section_number": "109",
+    "ipc_section": "307",
+    "title": "Attempt to murder",
+    "category": "human_body",
+    "description": "Doing any act with the intention or knowledge that, if it caused death, the offender would be guilty of murder.",
+    "punishment": "Up to 10 years and fine; up to imprisonment for life if hurt is caused."
+  },
+  {
+    "section_number": "111",
+    "ipc_section": "",
+    "title": "Organised crime",
+    "category": "state_public_order",
+    "description": "Continuing unlawful activity such as kidnapping, robbery, extortion, land grabbing, contract killing, economic offences or cyber crime carried out by a crime syndicate. New offence introduced in BNS.",
+    "punishment": "Ranges up to death or imprisonment for life where the offence results in death; otherwise not less than 5 years, extendable to life, and fine."
+  },
+  {
+    "section_number": "115",
+    "ipc_section": "321, 323",
+    "title": "Voluntarily causing hurt",
+    "category": "human_body",
+    "description": "Doing any act with the intention or knowledge of causing hurt to any person, and causing hurt.",
+    "punishment": "Up to 1 year, or fine up to ten thousand rupees, or both."
+  },
+  {
+    "section_number": "117",
+    "ipc_section": "322, 325",
+    "title": "Voluntarily causing grievous hurt",
+    "category": "human_body",
+    "description": "Voluntarily causing hurt of a kind listed as grievous, such as permanent loss of sight or hearing, fracture, or hurt endangering life.",
+    "punishment": "Up to 7 years and fine."
+  },
+  {
+    "section_number": "124",
+    "ipc_section": "326A, 326B",
+    "title": "Acid attack",
+    "category": "human_body",
+    "description": "Causing permanent or partial damage, deformity, burns or disability by throwing or administering acid, or attempting to do so.",
+    "punishment": "Not less than 10 years, extendable to imprisonment for life, and fine."
+  },
+  {
+    "section_number": "137",
+    "ipc_section": "359, 360, 361, 363",
+    "title": "Kidnapping",
+    "category": "human_body",
+    "description": "Kidnapping from India or from lawful guardianship.",
+    "punishment": "Up to 7 years and fine."
+  },
+  {
+    "section_number": "140",
+    "ipc_section": "364, 364A",
+    "title": "Kidnapping or abducting in order to murder or for ransom",
+    "category": "human_body",
+    "description": "Kidnapping or abducting a person in order that they may be murdered, or holding a person for ransom.",
+    "punishment": "Imprisonment for life or rigorous imprisonment up to 10 years and fine; death or life for kidnapping for ransom."
+  },
+  {
+    "section_number": "143",
+    "ipc_section": "370",
+    "title": "Trafficking of person",
+    "category": "human_body",
+    "description": "Recruiting, transporting, harbouring, transferring or receiving a person by threats, force, fraud or inducement for the purpose of exploitation.",
+    "punishment": "Rigorous imprisonment of not less than 7 years, extendable to 10 years, and fine; higher for multiple persons or minors."
+  },
+  {
+    "section_number": "63",
+    "ipc_section": "375",
+    "title": "Rape",
+    "category": "women_children",
+    "description": "Defines the offence of rape and the circumstances in which it is committed.",
+    "punishment": "See Section 64."
+  },
+  {
+    "section_number": "64",
+    "ipc_section": "376",
+    "title": "Punishment for rape",
+    "category": "women_children",
+    "description": "Punishment for rape, with enhanced punishment for aggravated forms such as rape by a police officer, public servant or person in a position of trust.",
+    "punishment": "Rigorous imprisonment of not less than 10 years, extendable to imprisonment for life, and fine."
+  },
+  {
+    "section_number": "69",
+    "ipc_section": "",
+    "title": "Sexual intercourse by employing deceitful means",
+    "category": "women_children",
+    "description": "Sexual intercourse by deceitful means, including a false promise to marry or of employment or promotion, not amounting to rape. New offence introduced in BNS.",
+    "punishment": "Up to 10 years and fine."
+  },
+  {
+    "section_number": "74",
+    "ipc_section": "354",
+    "title": "Assault or criminal force to woman with intent to outrage her modesty",
+    "category": "women_children",
+    "description": "Assaulting or using criminal force on a woman, intending or knowing it likely to outrage her modesty.",
+    "punishment": "Not less than 1 year, extendable to 5 years, and fine."
+  },
+  {
+    "section_number": "75",
+    "ipc_section": "354A",
+    "title": "Sexual harassment",
+    "category": "women_children",
+    "description": "Unwelcome physical contact and advances, demand for sexual favours, showing pornography against a woman's will, or sexually coloured remarks.",
+    "punishment": "Up to 3 years, or fine, or both, depending on the act."
+  },
+  {
+    "section_number": "77",
+    "ipc_section": "354C",
+    "title": "Voyeurism",
+    "category": "women_children",
+    "description": "Watching or capturing the image of a woman engaging in a private act where she would expect not to be observed, or disseminating such an image.",
+    "punishment": "1 to 3 years and fine on first conviction; 3 to 7 years and fine on subsequent conviction."
+  },
+  {
+    "section_number": "78",
+    "ipc_section": "354D",
+    "title": "Stalking",
+    "category": "women_children",
+    "description": "Following or contacting a woman repeatedly despite clear disinterest, or monitoring her use of the internet, email or other electronic communication.",
+    "punishment": "Up to 3 years and fine on first conviction; up to 5 years and fine on subsequent conviction."
+  },
+  {
+    "section_number": "79",
+    "ipc_section": "509",
+    "title": "Word, gesture or act intended to insult the modesty of a woman",
+    "category": "women_children",
+    "description": "Uttering any word, making any sound or gesture, or exhibiting any object, intending to insult the modesty of a woman.",
+    "punishment": "Simple imprisonment up to 3 years and fine."
+  },
+  {
+    "section_number": "80",
+    "ipc_section": "304B",
+    "title": "Dowry death",
+    "category": "women_children",
+    "description": "Death of a woman by burns, bodily injury or otherwise than under normal circumstances within seven years of marriage, where she was subjected to cruelty or harassment for dowry shortly before her death.",
+    "punishment": "Not less than 7 years, extendable to imprisonment for life."
+  },
+  {
+    "section_number": "85",
+    "ipc_section": "498A",
+    "title": "Cruelty by husband or relative of husband",
+    "category": "women_children",
+    "description": "Subjecting a woman to cruelty by her husband or his relatives.",
+    "punishment": "Up to 3 years and fine."
+  },
+  {
+    "section_number": "303",
+    "ipc_section": "378, 379",
+    "title": "Theft",
+    "category": "property",
+    "description": "Dishonestly taking movable property out of the possession of any person without their consent.",
+    "punishment": "Up to 3 years, or fine, or both; 1 to 5 years and fine on a second or subsequent conviction."
+  },
+  {
+    "section_number": "304",
+    "ipc_section": "",
+    "title": "Snatching",
+    "category": "property",
+    "description": "Suddenly or quickly or forcibly seizing, securing, grabbing or taking away movable property from a person. New offence introduced in BNS.",
+    "punishment": "Up to 3 years and fine."
+  },
+  {
+    "section_number": "308",
+    "ipc_section": "383, 384",
+    "title": "Extortion",
+    "category": "property",
+    "description": "Intentionally putting a person in fear of injury and thereby dishonestly inducing them to deliver property or valuable security.",
+    "punishment": "Up to 7 years, or fine, or both."
+  },
+  {
+    "section_number": "309",
+    "ipc_section": "390, 392",
+    "title": "Robbery",
+    "category": "property",
+    "description": "Theft or extortion accompanied by causing, or attempting to cause, death, hurt or wrongful restraint, or fear of them.",
+    "punishment": "Rigorous imprisonment up to 10 years and fine; up to 14 years if committed on a highway between sunset and sunrise."
+  },
+  {
+    "section_number": "310",
+    "ipc_section": "391, 395",
+    "title": "Dacoity",
+    "category": "property",
+    "description": "Robbery committed or attempted conjointly by five or more persons.",
+    "punishment": "Imprisonment for life, or rigorous imprisonment up to 10 years, and fine."
+  },
+  {
+    "section_number": "316",
+    "ipc_section": "405, 406",
+    "title": "Criminal breach of trust",
+    "category": "property",
+    "description": "Dishonestly misappropriating or converting property that a person has been entrusted with.",
+    "punishment": "Up to 5 years, or fine, or both."
+  },
+  {
+    "section_number": "317",
+    "ipc_section": "410, 411",
+    "title": "Stolen property",
+    "category": "property",
+    "description": "Dishonestly receiving or retaining property knowing or believing it to be stolen.",
+    "punishment": "Up to 3 years, or fine, or both."
+  },
+  {
+    "section_number": "318",
+    "ipc_section": "415, 420",
+    "title": "Cheating",
+    "category": "property",
+    "description": "Deceiving a person to fraudulently or dishonestly induce them to deliver property or to do or omit something they would not otherwise do.",
+    "punishment": "Up to 3 years, or fine, or both; up to 7 years and fine when property is dishonestly delivered."
+  },
+  {
+    "section_number": "324",
+    "ipc_section": "425, 426, 427",
+    "title": "Mischief",
+    "category": "property",
+    "description": "Causing destruction of, or damage to, property with intent or knowledge that wrongful loss or damage is likely to be caused.",
+    "punishment": "Up to 6 months, or fine, or both; higher depending on the value of the loss."
+  },
+  {
+    "section_number": "326",
+    "ipc_section": "430 to 438",
+    "title": "Mischief by injury, inundation, fire or explosive substance",
+    "category": "property",
+    "description": "Mischief that damages irrigation works, causes flooding, or is committed by fire or explosive substances, including against dwellings.",
+    "punishment": "Varies by clause, up to imprisonment for life for fire or explosives used to destroy a dwelling."
+  },
+  {
+    "section_number": "329",
+    "ipc_section": "441, 442, 447, 448",
+    "title": "Criminal trespass and house-trespass",
+    "category": "property",
+    "description": "Entering property in the possession of another with intent to commit an offence, or to intimidate, insult or annoy the person in possession.",
+    "punishment": "Up to 3 months, or fine up to five thousand rupees, or both; up to 1 year or fine up to five thousand rupees, or both, for house-trespass."
+  },
+  {
+    "section_number": "147",
+    "ipc_section": "121",
+    "title": "Waging, or attempting to wage war, or abetting waging of war against the Government of India",
+    "category": "state_public_order",
+    "description": "Waging war, attempting to wage war, or abetting the waging of war against the Government of India.",
+    "punishment": "Death or imprisonment for life, and fine."
+  },
+  {
+    "section_number": "152",
+    "ipc_section": "",
+    "title": "Act endangering sovereignty, unity and integrity of India",
+    "category": "state_public_order",
+    "description": "Exciting or attempting to excite secession, armed rebellion or subversive activities, or endangering the sovereignty, unity and integrity of India. Introduced in BNS in place of the IPC sedition offence (124A).",
+    "punishment": "Imprisonment for life, or up to 7 years, and fine."
+  },
+  {
+    "section_number": "113",
+    "ipc_section": "",
+    "title": "Terrorist act",
+    "category": "state_public_order",
+    "description": "Acts done with the intent to threaten the unity, integrity, sovereignty, security or economic security of India, or to strike terror among the people. New offence introduced in BNS.",
+    "punishment": "Death or imprisonment for life where the act results in death; otherwise not less than 5 years, extendable to life, and fine."
+  },
+  {
+    "section_number": "189",
+    "ipc_section": "141, 143",
+    "title": "Unlawful assembly",
+    "category": "state_public_order",
+    "description": "An assembly of five or more persons whose common object is to commit an offence or to resist the execution of law by criminal force.",
+    "punishment": "Up to 6 months, or fine, or both, for being a member."
+  },
+  {
+    "section_number": "191",
+    "ipc_section": "146, 147, 148",
+    "title": "Rioting",
+    "category": "state_public_order",
+    "description": "Use of force or violence by an unlawful assembly, or any member of it, in prosecution of its common object.",
+    "punishment": "Up to 2 years, or fine, or both; up to 5 years, or fine, or both, if armed with a deadly weapon."
+  },
+  {
+    "section_number": "196",
+    "ipc_section": "153A",
+    "title": "Promoting enmity between different groups",
+    "category": "state_public_order",
+    "description": "Promoting enmity between groups on grounds of religion, race, place of birth, residence, language, caste or community, and doing acts prejudicial to harmony.",
+    "punishment": "Up to 3 years, or fine, or both; up to 5 years and fine if committed in a place of worship."
+  },
+  {
+    "section_number": "299",
+    "ipc_section": "295A",
+    "title": "Deliberate and malicious acts intended to outrage religious feelings",
+    "category": "state_public_order",
+    "description": "Insulting or attempting to insult the religion or religious beliefs of any class of citizens with deliberate and malicious intention.",
+    "punishment": "Up to 3 years, or fine, or both."
+  },
+  {
+    "section_number": "281",
+    "ipc_section": "279",
+    "title": "Rash driving or riding on a public way",
+    "category": "public_safety",
+    "description": "Driving any vehicle or riding on a public way in a manner so rash or negligent as to endanger human life or be likely to cause hurt or injury.",
+    "punishment": "Up to 6 months, or fine up to one thousand rupees, or both."
+  },
+  {
+    "section_number": "287",
+    "ipc_section": "285",
+    "title": "Negligent conduct with respect to fire or combustible matter",
+    "category": "public_safety",
+    "description": "Doing any act with fire or combustible matter so rashly or negligently as to endanger human life, or omitting to take reasonable care against such danger.",
+    "punishment": "Up to 6 months, or fine up to two thousand rupees, or both."
+  },
+  {
+    "section_number": "336",
+    "ipc_section": "463, 465",
+    "title": "Forgery",
+    "category": "documents",
+    "description": "Making a false document or electronic record with intent to cause damage or injury, support a claim, or commit fraud.",
+    "punishment": "Up to 2 years, or fine, or both; higher for forgery for the purpose of cheating or harming reputation."
+  },
+  {
+    "section_number": "340",
+    "ipc_section": "470, 471",
+    "title": "Forged document or electronic record and using it as genuine",
+    "category": "documents",
+    "description": "Fraudulently or dishonestly using as genuine any document or electronic record known or believed to be forged.",
+    "punishment": "Same as for forgery of that document or electronic record."
+  },
+  {
+    "section_number": "351",
+    "ipc_section": "503, 506",
+    "title": "Criminal intimidation",
+    "category": "intimidation_defamation",
+    "description": "Threatening a person with injury to their person, reputation or property, or to anyone they are interested in, with intent to cause alarm.",
+    "punishment": "Up to 2 years, or fine, or both; up to 7 years, or fine, or both, for threats to cause death or grievous hurt."
+  },
+  {
+    "section_number": "352",
+    "ipc_section": "504",
+    "title": "Intentional insult with intent to provoke breach of peace",
+    "category": "intimidation_defamation",
+    "description": "Intentionally insulting a person to provoke them, knowing it is likely to cause them to break the public peace or commit another offence.",
+    "punishment": "Up to 2 years, or fine, or both."
+  },
+  {
+    "section_number": "356",
+    "ipc_section": "499, 500",
+    "title": "Defamation",
+    "category": "intimidation_defamation",
+    "description": "Making or publishing an imputation about a person by words, signs or visible representations, intending or knowing it will harm their reputation.",
+    "punishment": "Simple imprisonment up to 2 years, or fine, or both, or community service."
+  },
+  {
+    "section_number": "221",
+    "ipc_section": "186",
+    "title": "Obstructing public servant in discharge of public functions",
+    "category": "public_justice",
+    "description": "Voluntarily obstructing a public servant in the discharge of their public functions.",
+    "punishment": "Up to 3 months, or fine up to two thousand five hundred rupees, or both."
+  },
+  {
+    "section_number": "238",
+    "ipc_section": "201",
+    "title": "Causing disappearance of evidence of offence, or giving false information to screen offender",
+    "category": "public_justice",
+    "description": "Causing evidence of an offence to disappear, or giving false information about it, with the intention of screening the offender from punishment.",
+    "punishment": "Depends on the gravity of the original offence; up to 7 years and fine where that offence is punishable with death."
+  },
+  {
+    "section_number": "61",
+    "ipc_section": "120A, 120B",
+    "title": "Criminal conspiracy",
+    "category": "abetment_conspiracy",
+    "description": "An agreement between two or more persons to do an illegal act, or a legal act by illegal means.",
+    "punishment": "As for abetment of the offence when the object is a serious offence; otherwise up to 6 months, or fine, or both."
+  },
+  {
+    "section_number": "62",
+    "ipc_section": "511",
+    "title": "Punishment for attempting to commit offences punishable with imprisonment for life or other imprisonment",
+    "category": "abetment_conspiracy",
+    "description": "Attempting to commit an offence and doing any act towards its commission, where no express provision is made for the attempt.",
+    "punishment": "Up to half of the longest term provided for the offence, or fine, or both."
+  }
+]

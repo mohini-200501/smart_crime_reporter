@@ -43,6 +43,38 @@
                 <p class="mt-4 text-xs leading-5 text-slate-500">AI-generated content may be inaccurate. Verify details independently; this analysis is not a legal conclusion.</p>
             {% endif %}
 
+            {% if legal_sections_error or suggested_sections or report.analysis %}
+                <h2 class="mt-8 text-lg font-bold text-slate-950">Possibly applicable BNS sections</h2>
+                <p class="mt-1 text-sm text-slate-500">Sections from the legal reference that Gemini linked to the reported facts.</p>
+            {% endif %}
+            {% if legal_sections_error %}
+                <p role="status" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">{{ legal_sections_error }}</p>
+            {% elif suggested_sections %}
+                <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+                    {% for item in suggested_sections %}
+                        <li class="flex flex-col rounded-xl border border-slate-200 p-4">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="rounded-lg bg-cyan-50 px-2.5 py-1 text-sm font-bold text-cyan-800">BNS {{ item.section.section_number }}</span>
+                                {% if item.section.ipc_section %}
+                                    <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Old IPC {{ item.section.ipc_section }}</span>
+                                {% else %}
+                                    <span class="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">New in BNS</span>
+                                {% endif %}
+                            </div>
+                            <h3 class="mt-2 font-semibold text-slate-950">{{ item.section.title }}</h3>
+                            {% if item.reason %}<p class="mt-1 text-sm leading-6 text-slate-700">{{ item.reason }}</p>{% endif %}
+                            <a href="{% url 'legal_sections' %}?category={{ item.section.category }}#bns-{{ item.section.section_number }}"
+                               class="mt-3 text-sm font-semibold text-cyan-700 underline-offset-2 hover:underline">View section details</a>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+                    AI suggestions for review only, chosen from a limited reference list. They are not legal advice and do not decide which offence, if any, was committed.
+                </p>
+            {% elif report.analysis %}
+                <p class="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">No sections from the legal reference were suggested for this report.</p>
+            {% endif %}
+
             {% if similar_cases_error or similar_cases or report.analysis %}
                 <h2 class="mt-8 text-lg font-bold text-slate-950">Similar cases</h2>
                 <p class="mt-1 text-sm text-slate-500">Past incidents Gemini found to resemble this report, and why.</p>
@@ -96,7 +128,7 @@
                         {% if report.analysis %}Analyze again{% else %}Analyze report{% endif %}
                     </button>
                     <p data-analysis-status role="status" aria-live="polite" class="mt-3 hidden text-sm text-slate-600">
-                        Analyzing your report and searching for similar cases. This can take up to a minute.
+                        Analyzing your report, searching for similar cases and matching legal sections. This can take up to a minute.
                     </p>
                 </form>
             {% else %}

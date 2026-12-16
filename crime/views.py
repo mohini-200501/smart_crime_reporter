@@ -26,6 +26,8 @@ GEMINI_MODEL = 'gemini-3.8-flash'
 # How many database candidates Gemini compares, and how many matches it keeps.
 SIMILAR_CANDIDATE_LIMIT = 40
 SIMILAR_RESULT_LIMIT = 5
+# At most this many BNS sections are suggested for one report.
+LEGAL_SUGGESTION_LIMIT = 4
 
 
 class GeminiAPIError(Exception):
@@ -377,6 +379,96 @@ def load_similar_cases(report, user):
     return results
 
 
+def suggest_legal_sections(report, catalogue):
+    """Ask Gemini which BNS sections from our catalogue may apply to a report.
+
+    The response schema only allows section numbers from `catalogue`, so
+    Gemini cannot invent a section; anything else it returns is dropped.
+    `catalogue` is loaded by the caller, so this function makes no database
+    queries and is safe to run in a worker thread.
+    """
+    if not catalogue:
+        return []
+    api_key = get_api_key()
+    numbers = [section.section_number for section in catalogue]
+
+    schema = {
+        'type': 'object',
+        'properties': {
+            'sections': {
+                'type': 'array',
+                'maxItems': LEGAL_SUGGESTION_LIMIT,
+                'items': {
+                    'type': 'object',
+                    'properties': {
+                        'section_number': {'type': 'string', 'enum': numbers},
+                        'reason': {'type': 'string'},
+                    },
+                    'required': ['section_number', 'reason'],
+                },
+            },
+        },
+        'required': ['sections'],
+    }
+    catalogue_text = '\n'.join(
+        f'BNS {section.section_number}'
+        f'{f" (old IPC {section.ipc_section})" if section.ipc_section else ""}'
+        f': {section.title}. {section.description}'
+        for section in catalogue
+    )
+    prompt = (
+        'You help crime analysts with a first reading of an incident report. '
+        'From the CATALOGUE of Bharatiya Nyaya Sanhita (BNS) sections below, '
+        f'pick up to {LEGAL_SUGGESTION_LIMIT} sections that may be relevant to '
+        'the reported facts, most relevant first. Where the catalogue has both '
+        'a definition section and its punishment section, prefer the '
+        'punishment section. For each, give a one sentence reason that points '
+        'to the specific reported fact it relates to. Base this only on the '
+        'facts given: do not assume facts that are not stated, do not decide '
+        'guilt, and return an empty list if the facts are too vague. These '
+        'are suggestions for a human reviewer, not legal advice.\n\n'
+        'REPORT\n'
+        f'Title: {report.title}\n'
+        f'Description: {report.description}\n'
+        f'Location: {report.location}\n'
+        f'Crime type: {report.crime_description or "not recorded"}\n'
+        f'Weapon: {report.weapon_used or "not recorded"}\n'
+        f'Crime domain: {report.crime_domain or "not recorded"}\n\n'
+        'CATALOGUE\n'
+        f'{catalogue_text}'
+    )
+    result = call_gemini(
+        api_key, prompt, schema, thinking_level='low', label='sections',
+    )
+
+    allowed = set(numbers)
+    suggestions, seen = [], set()
+    for item in result.get('sections', []):
+        number = str(item.get('section_number', '')).strip()
+        if number not in allowed or number in seen:
+            continue
+        seen.add(number)
+        suggestions.append({
+            'section_number': number,
+            'reason': str(item.get('reason', '')).strip(),
+        })
+    return suggestions[:LEGAL_SUGGESTION_LIMIT]
+
+
+def load_suggested_sections(report):
+    """Join stored suggestions with the current LegalSection rows."""
+    suggestions = report.suggested_sections or []
+    sections = LegalSection.objects.in_bulk(
+        [item['section_number'] for item in suggestions],
+        field_name='section_number',
+    )
+    return [
+        {**item, 'section': sections[item['section_number']]}
+        for item in suggestions
+        if item['section_number'] in sections
+    ]
+
+
 def home(request):
     return render(request, 'crime/home.html')
 
@@ -549,19 +641,25 @@ def report_detail(request, slug):
 
     analysis_error = None
     similar_cases_error = None
+    legal_sections_error = None
 
     if request.method == 'POST':
         if not request.user.has_perm('crime.can_analyse'):
             raise PermissionDenied
-        # The summary needs no database access, so it runs alongside the
+        # The summary and the section suggestions need no database access
+        # (the catalogue is loaded here first), so they run alongside the
         # similar-case search to keep the wait short.
-        with ThreadPoolExecutor(max_workers=1) as executor:
+        catalogue = list(LegalSection.objects.all())
+        with ThreadPoolExecutor(max_workers=2) as executor:
             summary_future = executor.submit(
                 generate_crime_analysis,
                 report.title,
                 report.description,
                 report.location,
                 report.date_reported,
+            )
+            sections_future = executor.submit(
+                suggest_legal_sections, report, catalogue,
             )
             try:
                 report.similar_cases = find_similar_cases(report)
@@ -575,11 +673,19 @@ def report_detail(request, slug):
             except GeminiAPIError as error:
                 logger.warning('Crime analysis unavailable: %s', error)
                 analysis_error = str(error)
+            try:
+                report.suggested_sections = sections_future.result()
+                report.save(update_fields=['suggested_sections'])
+            except GeminiAPIError as error:
+                logger.warning('Legal section suggestions unavailable: %s', error)
+                legal_sections_error = str(error)
 
     return render(request, 'crime/report_detail.html', {
         'report': report,
         'analysis_error': analysis_error,
         'similar_cases': load_similar_cases(report, request.user),
         'similar_cases_error': similar_cases_error,
+        'suggested_sections': load_suggested_sections(report),
+        'legal_sections_error': legal_sections_error,
         'can_analyse': request.user.has_perm('crime.can_analyse'),
     })

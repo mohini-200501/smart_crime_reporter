@@ -21,6 +21,9 @@ class CrimeReport(models.Model):
     analysis = models.TextField(blank=True)
     # Gemini-ranked similar cases: [{case_id, similarity_score, matching_points, reason}]
     similar_cases = models.JSONField(default=list, blank=True)
+    # Gemini-suggested BNS sections, limited to the LegalSection catalogue:
+    # [{section_number, reason}]
+    suggested_sections = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     report_number = models.IntegerField(blank=True, null=True)

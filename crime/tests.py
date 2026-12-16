@@ -12,6 +12,8 @@ from google import genai
 from .models import CrimeReport, LegalSection
 from .views import (
     GeminiAPIError,
+    load_suggested_sections,
+    suggest_legal_sections,
     find_candidate_cases,
     find_similar_cases,
     generate_crime_analysis,
@@ -655,3 +657,98 @@ class LegalSectionsTests(TestCase):
 
         self.assertContains(response, 'href="/legal-sections/"')
 
+
+class LegalSectionSuggestionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command('load_legal_sections', stdout=StringIO())
+
+    def setUp(self):
+        self.user = User.objects.create_user('sections-officer', password='pass-12345')
+        self.user.groups.add(Group.objects.get(name='canAnalyse'))
+        self.client.force_login(self.user)
+        self.report = CrimeReport.objects.create(
+            title='Phone snatched',
+            description='Two men on a bike grabbed my phone near the station.',
+            location='Pune',
+            date_reported=timezone.now(),
+            submitted_by=self.user,
+        )
+
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch('crime.views.call_gemini')
+    def test_only_catalogue_sections_are_kept(self, call_gemini):
+        call_gemini.return_value = {'sections': [
+            {'section_number': '304', 'reason': 'Phone was grabbed.'},
+            {'section_number': '999', 'reason': 'Invented section.'},
+            {'section_number': '304', 'reason': 'Duplicate.'},
+            {'section_number': '303', 'reason': 'Property was taken.'},
+        ]}
+        catalogue = list(LegalSection.objects.all())
+
+        result = suggest_legal_sections(self.report, catalogue)
+
+        self.assertEqual(
+            [item['section_number'] for item in result], ['304', '303'],
+        )
+        schema = call_gemini.call_args.args[2]
+        allowed = schema['properties']['sections']['items']['properties'][
+            'section_number']['enum']
+        self.assertEqual(sorted(allowed), sorted(s.section_number for s in catalogue))
+        self.assertIn('Two men on a bike', call_gemini.call_args.args[1])
+
+    @patch('crime.views.call_gemini')
+    def test_empty_catalogue_skips_gemini(self, call_gemini):
+        self.assertEqual(suggest_legal_sections(self.report, []), [])
+        call_gemini.assert_not_called()
+
+    def test_suggestions_for_removed_sections_are_skipped(self):
+        self.report.suggested_sections = [
+            {'section_number': '304', 'reason': 'Snatching.'},
+            {'section_number': '999', 'reason': 'No longer in the catalogue.'},
+        ]
+
+        loaded = load_suggested_sections(self.report)
+
+        self.assertEqual([item['section'].title for item in loaded], ['Snatching'])
+
+    def test_analyze_shows_and_saves_suggested_sections(self):
+        with patch(
+            'crime.views.generate_crime_analysis', return_value='Summary',
+        ), patch('crime.views.find_similar_cases', return_value=[]), patch(
+            'crime.views.suggest_legal_sections',
+            return_value=[{'section_number': '304', 'reason': 'Phone was grabbed.'}],
+        ) as suggest:
+            response = self.client.post(f'/report/{self.report.get_url_slug()}/')
+
+        self.assertContains(response, 'Possibly applicable BNS sections')
+        self.assertContains(response, 'BNS 304')
+        self.assertContains(response, 'Phone was grabbed.')
+        self.assertContains(response, 'href="/legal-sections/?category=property#bns-304"')
+        self.assertContains(response, 'not legal advice')
+        self.assertEqual(len(suggest.call_args.args[1]), LegalSection.objects.count())
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.suggested_sections[0]['section_number'], '304')
+
+        # Saved suggestions still show on a later visit.
+        response = self.client.get(f'/report/{self.report.get_url_slug()}/')
+        self.assertContains(response, 'Phone was grabbed.')
+
+    def test_suggestion_failure_keeps_summary(self):
+        with patch(
+            'crime.views.generate_crime_analysis', return_value='Summary',
+        ), patch('crime.views.find_similar_cases', return_value=[]), patch(
+            'crime.views.suggest_legal_sections',
+            side_effect=GeminiAPIError('Sections unavailable'),
+        ):
+            response = self.client.post(f'/report/{self.report.get_url_slug()}/')
+
+        self.assertContains(response, 'Sections unavailable')
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.analysis, 'Summary')
+        self.assertEqual(self.report.suggested_sections, [])
+
+    def test_legal_reference_cards_have_anchors(self):
+        response = self.client.get('/legal-sections/')
+
+        self.assertContains(response, 'id="bns-304"')

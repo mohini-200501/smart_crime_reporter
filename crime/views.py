@@ -63,13 +63,6 @@ def call_gemini(
     hidden reasoning is most of the wait. These tasks are simple
     classification and comparison, so a low thinking level is enough.
     """
-    # DEBUG (temporary): which Gemini key is in use. Masked so the full
-    # secret never lands in the console or logs. Remove after debugging.
-    print(
-        f'[DEBUG gemini:{label}] key={api_key[:6]}...{api_key[-4:]} '
-        f'(length {len(api_key)}), pid={os.getpid()}',
-        flush=True,
-    )
     request = {
         'model': GEMINI_MODEL,
         'input': prompt,
@@ -366,6 +359,7 @@ def load_similar_cases(report, user):
     cases = CrimeReport.objects.in_bulk(
         [match['case_id'] for match in matches]
     )
+    is_analyst = user.has_perm('crime.can_analyse')
     results = []
     for match in matches:
         case = cases.get(match['case_id'])
@@ -374,7 +368,7 @@ def load_similar_cases(report, user):
         results.append({
             **match,
             'case': case,
-            'can_open': case.submitted_by_id == user.pk,
+            'can_open': is_analyst or case.submitted_by_id == user.pk,
         })
     return results
 
@@ -528,10 +522,8 @@ def reports(request):
     city_filter = request.GET.get('city', '').strip()
     case_status = request.GET.get('case_status', '').strip()
 
-    if request.user.has_perm('crime.can_analyse'):
-        report_list = CrimeReport.objects.all()
-    else:
-        report_list = CrimeReport.objects.filter(submitted_by=request.user)
+    visible_reports = CrimeReport.objects.visible_to(request.user)
+    report_list = visible_reports
 
     if search_query:
         report_list = report_list.filter(
@@ -570,7 +562,7 @@ def reports(request):
         'search_query': search_query,
         'city_filter': city_filter,
         'case_status': case_status,
-        'cities': CrimeReport.objects.filter(submitted_by=request.user).exclude(city='').values_list(
+        'cities': visible_reports.exclude(city='').values_list(
             'city', flat=True
         ).distinct().order_by('city'),
         'previous_url': page_url(page_obj.previous_page_number())
@@ -627,14 +619,9 @@ def report_detail(request, slug):
     except (IndexError, ValueError) as error:
         raise Http404 from error
 
-    if not request.user.has_perm('crime.can_analyse'):
-        report = get_object_or_404(
-            CrimeReport,
-            pk=report_id,
-            submitted_by=request.user,
-        )
-    else:
-        report = get_object_or_404(CrimeReport, pk=report_id)
+    report = get_object_or_404(
+        CrimeReport.objects.visible_to(request.user), pk=report_id,
+    )
 
     if slug != report.get_url_slug():
         return redirect('report_detail', slug=report.get_url_slug())

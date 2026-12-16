@@ -7,16 +7,9 @@ from crime.models import CrimeReport
 from . import stats
 
 
-def visible_reports(user):
-    """Same access rule as the reports archive: analysts see every report."""
-    if user.has_perm('crime.can_analyse'):
-        return CrimeReport.objects.all()
-    return CrimeReport.objects.filter(submitted_by=user)
-
-
 @login_required
 def dashboard(request):
-    scoped = visible_reports(request.user)
+    scoped = CrimeReport.objects.visible_to(request.user)
 
     cities = list(
         scoped.exclude(city='').order_by('city').values_list('city', flat=True).distinct()

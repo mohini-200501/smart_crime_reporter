@@ -6,7 +6,17 @@ from django.conf import settings
 
 
 
+class CrimeReportQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        """Analysts (crime.can_analyse) see every report; others only their own."""
+        if user.has_perm('crime.can_analyse'):
+            return self
+        return self.filter(submitted_by=user)
+
+
 class CrimeReport(models.Model):
+    objects = CrimeReportQuerySet.as_manager()
+
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

@@ -61,6 +61,13 @@ def call_gemini(
     hidden reasoning is most of the wait. These tasks are simple
     classification and comparison, so a low thinking level is enough.
     """
+    # DEBUG (temporary): which Gemini key is in use. Masked so the full
+    # secret never lands in the console or logs. Remove after debugging.
+    print(
+        f'[DEBUG gemini:{label}] key={api_key[:6]}...{api_key[-4:]} '
+        f'(length {len(api_key)}), pid={os.getpid()}',
+        flush=True,
+    )
     request = {
         'model': GEMINI_MODEL,
         'input': prompt,
@@ -75,7 +82,14 @@ def call_gemini(
         }
 
     try:
-        client = genai.Client(api_key=api_key)
+        # No automatic retries: on a rate limit the SDK would otherwise back
+        # off and retry for ~30s, leaving the page hanging before failing.
+        client = genai.Client(
+            api_key=api_key,
+            http_options=genai.types.HttpOptions(
+                retry_options=genai.types.HttpRetryOptions(attempts=1),
+            ),
+        )
         started = time.monotonic()
         interaction = client.interactions.create(**request)
     except (TimeoutError, interactions_errors.APITimeoutError) as error:
@@ -87,6 +101,12 @@ def call_gemini(
         raise GeminiAPIError(
             f'Gemini API returned HTTP {error.code}: '
             f'{error.message or "Unknown API error."}'
+        ) from error
+    except interactions_errors.RateLimitError as error:
+        raise GeminiAPIError(
+            'Gemini usage limit reached for this API key, so the request was '
+            'not processed. Wait and try again later, or move the key to a '
+            f'paid tier. Details: {error.message}'
         ) from error
     except interactions_errors.APIError as error:
         status = getattr(error, 'status_code', None)
@@ -371,7 +391,10 @@ def reports(request):
     city_filter = request.GET.get('city', '').strip()
     case_status = request.GET.get('case_status', '').strip()
 
-    report_list = CrimeReport.objects.filter(submitted_by=request.user)
+    if request.user.has_perm('crime.can_analyse'):
+        report_list = CrimeReport.objects.all()
+    else:
+        report_list = CrimeReport.objects.filter(submitted_by=request.user)
 
     if search_query:
         report_list = report_list.filter(
@@ -467,11 +490,15 @@ def report_detail(request, slug):
     except (IndexError, ValueError) as error:
         raise Http404 from error
 
-    report = get_object_or_404(
-        CrimeReport,
-        pk=report_id,
-        submitted_by=request.user,
-    )
+    if not request.user.has_perm('crime.can_analyse'):
+        report = get_object_or_404(
+            CrimeReport,
+            pk=report_id,
+            submitted_by=request.user,
+        )
+    else:
+        report = get_object_or_404(CrimeReport, pk=report_id)
+
     if slug != report.get_url_slug():
         return redirect('report_detail', slug=report.get_url_slug())
 

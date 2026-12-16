@@ -108,7 +108,7 @@ class GeminiClientTests(TestCase):
         )
 
         self.assertEqual(analysis, 'Review summary')
-        client_factory.assert_called_once_with(api_key='test-key')
+        self.assertEqual(client_factory.call_args.kwargs['api_key'], 'test-key')
         request = client.interactions.create.call_args.kwargs
         self.assertEqual(request['model'], 'gemini-3.8-flash')
         self.assertEqual(request['timeout'], 30)
@@ -353,6 +353,7 @@ class ReportFormGeminiTests(TestCase):
         self.assertEqual(report.analysis, '')
 
     def test_user_cannot_open_another_users_report(self):
+        self.user.groups.clear()
         other_user = User.objects.create_user(
             username='another-officer',
             password='secure-pass-123',
@@ -520,4 +521,81 @@ class InteractionsErrorTests(TestCase):
         request = client.interactions.create.call_args.kwargs
         self.assertNotIn('response_mime_type', request)
         self.assertEqual(request['response_format']['mime_type'], 'application/json')
+
+
+
+class AnalystVisibilityTests(TestCase):
+    def setUp(self):
+        self.analyst = User.objects.create_user(
+            username='analyst', password='secure-pass-123',
+        )
+        self.analyst.groups.add(Group.objects.get(name='canAnalyse'))
+        self.other_user = User.objects.create_user(
+            username='reporter', password='secure-pass-123',
+        )
+        self.others_report = CrimeReport.objects.create(
+            title='Reporter case', description='Details', location='Pune',
+            city='Pune', date_reported=timezone.now(),
+            submitted_by=self.other_user,
+        )
+        self.unowned_report = CrimeReport.objects.create(
+            title='Dataset case', description='Details', location='Delhi',
+            city='Delhi', date_reported=timezone.now(),
+        )
+        self.client.force_login(self.analyst)
+
+    def test_analyst_report_list_shows_every_report(self):
+        response = self.client.get('/reports/')
+
+        self.assertEqual(
+            set(response.context['page_obj'].object_list),
+            {self.others_report, self.unowned_report},
+        )
+        self.assertEqual(list(response.context['cities']), ['Delhi', 'Pune'])
+
+    def test_analyst_can_open_another_users_report(self):
+        response = self.client.get(
+            f'/report/{self.others_report.get_url_slug()}/'
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_similar_cases_link_to_other_users_reports_for_analyst(self):
+        own = CrimeReport.objects.create(
+            title='Analyst case', description='Details', location='Pune',
+            date_reported=timezone.now(), submitted_by=self.analyst,
+            similar_cases=[{
+                'case_id': self.others_report.pk, 'similarity_score': 70,
+                'matching_points': [], 'reason': 'Same city.',
+            }],
+        )
+
+        response = self.client.get(f'/report/{own.get_url_slug()}/')
+
+        self.assertContains(
+            response, f'href="/report/{self.others_report.get_url_slug()}/"'
+        )
+
+
+class RateLimitTests(TestCase):
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch('crime.views.genai.Client')
+    def test_rate_limit_is_reported_without_retrying(self, client_factory):
+        import httpx2 as httpx
+        from google.genai import _interactions_errors
+
+        request = httpx.Request('POST', 'https://example.test')
+        response = httpx.Response(429, request=request)
+        client_factory.return_value.interactions.create.side_effect = (
+            _interactions_errors.RateLimitError(
+                'limit: 20 requests per day', response=response, body=None,
+            )
+        )
+
+        with self.assertRaisesRegex(GeminiAPIError, 'usage limit reached'):
+            generate_crime_analysis(
+                'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
+            )
+        options = client_factory.call_args.kwargs['http_options']
+        self.assertEqual(options.retry_options.attempts, 1)
 

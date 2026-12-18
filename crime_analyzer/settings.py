@@ -144,7 +144,7 @@ MAILERS = {
 }
 
 
-# Show Gemini call timings (crime.views INFO logs) in the runserver console.
+# Show AI API call timings (crime.views INFO logs) in the runserver console.
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,

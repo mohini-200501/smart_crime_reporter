@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build:css": "npx @tailwindcss/cli -i ./crime/static/css/input.css -o ./crime/static/css/output.css --watch" 
+    "build:css": "npx @tailwindcss/cli -i ./crime/static/css/input.css -o ./crime/static/css/output.css --watch",
+    "build:markdown": "esbuild crime/static/js/markdown_viewer.js --bundle --format=iife --outfile=crime/static/js/markdown_viewer.bundle.js"
   },
   "keywords": [],
   "author": "",
@@ -12,6 +13,11 @@
   "type": "commonjs",
   "dependencies": {
     "@tailwindcss/cli": "^4.3.3",
+    "dompurify": "^3.5.1",
+    "marked": "^18.4.2",
     "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

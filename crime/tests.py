@@ -11,7 +11,7 @@ from google import genai
 
 from .models import CrimeReport, LegalSection
 from .views import (
-    GeminiAPIError,
+    AIServiceError,
     load_suggested_sections,
     suggest_legal_sections,
     find_candidate_cases,
@@ -101,7 +101,7 @@ class LoginViewTests(TestCase):
 
 
 class GeminiClientTests(TestCase):
-    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'USE_API': 'GEMINI'})
     @patch('crime.views.genai.Client')
     def test_analysis_uses_gemini_sdk(self, client_factory):
         client = client_factory.return_value
@@ -118,17 +118,17 @@ class GeminiClientTests(TestCase):
         self.assertEqual(request['timeout'], 30)
         self.assertIn('A phone was stolen.', request['input'])
 
-    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'USE_API': 'GEMINI'})
     @patch('crime.views.genai.Client')
     def test_analysis_timeout_is_reported_clearly(self, client_factory):
         client_factory.return_value.interactions.create.side_effect = TimeoutError
 
-        with self.assertRaisesRegex(GeminiAPIError, 'timed out after 30 seconds'):
+        with self.assertRaisesRegex(AIServiceError, 'timed out after 30 seconds'):
             generate_crime_analysis(
                 'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
             )
 
-    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'USE_API': 'GEMINI'})
     @patch('crime.views.genai.Client')
     def test_sdk_api_error_is_reported_with_details(self, client_factory):
         client_factory.return_value.interactions.create.side_effect = (
@@ -138,7 +138,7 @@ class GeminiClientTests(TestCase):
         )
 
         with self.assertRaisesRegex(
-            GeminiAPIError, 'HTTP 404: Model not found'
+            AIServiceError, 'HTTP 404: Model not found'
         ):
             generate_crime_analysis(
                 'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
@@ -332,7 +332,7 @@ class ReportFormGeminiTests(TestCase):
         )
         with patch(
             'crime.views.generate_crime_analysis',
-            side_effect=GeminiAPIError('Gemini is unavailable'),
+            side_effect=AIServiceError('Gemini is unavailable'),
         ):
             response = self.client.post(f'/report/{report.get_url_slug()}/')
 
@@ -416,8 +416,8 @@ class SimilarCasesTests(TestCase):
 
         self.assertEqual(candidates, [best, same_city, other_city])
 
-    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
-    @patch('crime.views.call_gemini')
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'USE_API': 'GEMINI'})
+    @patch('crime.views.call_ai')
     def test_similar_cases_drop_ids_gemini_was_not_given(self, call_gemini):
         report = self.create_case(
             'Phone snatched near station',
@@ -482,7 +482,7 @@ class SimilarCasesTests(TestCase):
             'crime.views.generate_crime_analysis', return_value='Summary',
         ), patch(
             'crime.views.find_similar_cases',
-            side_effect=GeminiAPIError('Similar search failed'),
+            side_effect=AIServiceError('Similar search failed'),
         ):
             response = self.client.post(f'/report/{report.get_url_slug()}/')
 
@@ -492,7 +492,7 @@ class SimilarCasesTests(TestCase):
 
 
 class InteractionsErrorTests(TestCase):
-    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'USE_API': 'GEMINI'})
     @patch('crime.views.genai.Client')
     def test_interactions_bad_request_becomes_gemini_error(self, client_factory):
         import httpx2 as httpx
@@ -506,12 +506,12 @@ class InteractionsErrorTests(TestCase):
             )
         )
 
-        with self.assertRaisesRegex(GeminiAPIError, 'HTTP 400: Bad schema'):
+        with self.assertRaisesRegex(AIServiceError, 'HTTP 400: Bad schema'):
             generate_crime_analysis(
                 'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
             )
 
-    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'USE_API': 'GEMINI'})
     @patch('crime.views.genai.Client')
     def test_json_request_does_not_send_v1beta_only_fields(self, client_factory):
         from .views import call_gemini
@@ -582,7 +582,7 @@ class AnalystVisibilityTests(TestCase):
 
 
 class RateLimitTests(TestCase):
-    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'USE_API': 'GEMINI'})
     @patch('crime.views.genai.Client')
     def test_rate_limit_is_reported_without_retrying(self, client_factory):
         import httpx2 as httpx
@@ -596,7 +596,7 @@ class RateLimitTests(TestCase):
             )
         )
 
-        with self.assertRaisesRegex(GeminiAPIError, 'usage limit reached'):
+        with self.assertRaisesRegex(AIServiceError, 'usage limit reached'):
             generate_crime_analysis(
                 'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
             )
@@ -675,8 +675,8 @@ class LegalSectionSuggestionTests(TestCase):
             submitted_by=self.user,
         )
 
-    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
-    @patch('crime.views.call_gemini')
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'USE_API': 'GEMINI'})
+    @patch('crime.views.call_ai')
     def test_only_catalogue_sections_are_kept(self, call_gemini):
         call_gemini.return_value = {'sections': [
             {'section_number': '304', 'reason': 'Phone was grabbed.'},
@@ -696,8 +696,12 @@ class LegalSectionSuggestionTests(TestCase):
             'section_number']['enum']
         self.assertEqual(sorted(allowed), sorted(s.section_number for s in catalogue))
         self.assertIn('Two men on a bike', call_gemini.call_args.args[1])
+        # Only number and title go in the prompt, to keep it small.
+        prompt = call_gemini.call_args.args[1]
+        self.assertIn(f'BNS {catalogue[0].section_number}', prompt)
+        self.assertNotIn(catalogue[0].description, prompt)
 
-    @patch('crime.views.call_gemini')
+    @patch('crime.views.call_ai')
     def test_empty_catalogue_skips_gemini(self, call_gemini):
         self.assertEqual(suggest_legal_sections(self.report, []), [])
         call_gemini.assert_not_called()
@@ -739,7 +743,7 @@ class LegalSectionSuggestionTests(TestCase):
             'crime.views.generate_crime_analysis', return_value='Summary',
         ), patch('crime.views.find_similar_cases', return_value=[]), patch(
             'crime.views.suggest_legal_sections',
-            side_effect=GeminiAPIError('Sections unavailable'),
+            side_effect=AIServiceError('Sections unavailable'),
         ):
             response = self.client.post(f'/report/{self.report.get_url_slug()}/')
 
@@ -752,3 +756,105 @@ class LegalSectionSuggestionTests(TestCase):
         response = self.client.get('/legal-sections/')
 
         self.assertContains(response, 'id="bns-304"')
+
+
+class AIProviderSwitchTests(TestCase):
+    @patch.dict('os.environ', {'GROQ_API_KEY': 'groq-key', 'USE_API': 'GROQ'})
+    @patch('crime.views.genai.Client')
+    @patch('crime.views.Groq')
+    def test_use_api_groq_sends_request_to_groq(self, groq_factory, gemini):
+        completion = groq_factory.return_value.chat.completions.create
+        completion.return_value.choices[0].message.content = 'Groq summary'
+
+        analysis = generate_crime_analysis(
+            'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
+        )
+
+        self.assertEqual(analysis, 'Groq summary')
+        gemini.assert_not_called()
+        self.assertEqual(groq_factory.call_args.kwargs['api_key'], 'groq-key')
+        self.assertEqual(groq_factory.call_args.kwargs['max_retries'], 0)
+        request = completion.call_args.kwargs
+        self.assertEqual(request['model'], 'openai/gpt-oss-120b')
+        self.assertIn('A phone was stolen.', request['messages'][0]['content'])
+        self.assertNotIn('response_format', request)
+
+    @patch.dict('os.environ', {'GROQ_API_KEY': 'groq-key', 'USE_API': 'groq '})
+    @patch('crime.views.Groq')
+    def test_groq_json_request_uses_json_schema(self, groq_factory):
+        from .views import call_ai
+
+        completion = groq_factory.return_value.chat.completions.create
+        completion.return_value.choices[0].message.content = '{"ok": true}'
+
+        self.assertEqual(
+            call_ai('groq-key', 'prompt', {'type': 'object'}), {'ok': True}
+        )
+        response_format = completion.call_args.kwargs['response_format']
+        self.assertEqual(response_format['type'], 'json_schema')
+        self.assertEqual(
+            response_format['json_schema']['schema'], {'type': 'object'}
+        )
+
+    @patch.dict('os.environ', {'GROQ_API_KEY': 'groq-key', 'USE_API': 'GROQ'})
+    @patch('crime.views.Groq')
+    def test_groq_timeout_is_reported_clearly(self, groq_factory):
+        create = groq_factory.return_value.chat.completions.create
+        create.side_effect = TimeoutError
+
+        with self.assertRaisesRegex(AIServiceError, 'Groq analysis timed out'):
+            generate_crime_analysis(
+                'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
+            )
+
+    @patch.dict('os.environ', {'USE_API': 'OPENAI'})
+    def test_unknown_provider_is_rejected(self):
+        with self.assertRaisesRegex(AIServiceError, 'USE_API must be one of'):
+            generate_crime_analysis(
+                'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
+            )
+
+    @patch.dict('os.environ', {'USE_API': 'GROQ', 'GROQ_API_KEY': ''})
+    def test_missing_key_names_the_selected_provider(self):
+        with self.assertRaisesRegex(AIServiceError, 'GROQ_API_KEY'):
+            generate_crime_analysis(
+                'Theft', 'A phone was stolen.', 'Mumbai', '2026-11-26'
+            )
+
+
+class OutputTokenCapTests(TestCase):
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'USE_API': 'GEMINI'})
+    @patch('crime.views.genai.Client')
+    def test_gemini_request_caps_output_tokens(self, client_factory):
+        from .views import call_ai
+
+        client = client_factory.return_value
+        client.interactions.create.return_value.output_text = '{"ok": true}'
+
+        call_ai('test-key', 'prompt', {'type': 'object'}, label='rank')
+
+        config = client.interactions.create.call_args.kwargs['generation_config']
+        self.assertEqual(config['max_output_tokens'], 2000)
+
+    @patch.dict('os.environ', {'GROQ_API_KEY': 'groq-key', 'USE_API': 'GROQ'})
+    @patch('crime.views.Groq')
+    def test_groq_request_caps_output_tokens(self, groq_factory):
+        from .views import call_ai
+
+        create = groq_factory.return_value.chat.completions.create
+        create.return_value.choices[0].message.content = '{"ok": true}'
+
+        call_ai('groq-key', 'prompt', {'type': 'object'}, label='classify')
+
+        self.assertEqual(create.call_args.kwargs['max_completion_tokens'], 600)
+
+    @patch.dict('os.environ', {'GROQ_API_KEY': 'groq-key', 'USE_API': 'GROQ'})
+    @patch('crime.views.Groq')
+    def test_groq_truncated_output_is_reported_clearly(self, groq_factory):
+        from .views import call_ai
+
+        create = groq_factory.return_value.chat.completions.create
+        create.return_value.choices[0].finish_reason = 'length'
+
+        with self.assertRaisesRegex(AIServiceError, 'output limit'):
+            call_ai('groq-key', 'prompt', {'type': 'object'}, label='rank')

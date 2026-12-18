@@ -6,6 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from google import genai
+import groq
+from groq import Groq
 # The Interactions API raises its own error classes, separate from genai.errors.
 from google.genai import _interactions_errors as interactions_errors
 from django.http import Http404
@@ -23,21 +25,59 @@ from .models import CrimeReport, LegalSection
 logger = logging.getLogger(__name__)
 ANALYSIS_TIMEOUT_SECONDS = 30
 GEMINI_MODEL = 'gemini-3.8-flash'
-# How many database candidates Gemini compares, and how many matches it keeps.
-SIMILAR_CANDIDATE_LIMIT = 40
+GROQ_MODEL = 'openai/gpt-oss-120b'
+# USE_API in .env picks the AI provider; each one reads its own key.
+AI_PROVIDERS = {
+    'GEMINI': {'name': 'Gemini', 'key_env': 'GEMINI_API_KEY'},
+    'GROQ': {'name': 'Groq', 'key_env': 'GROQ_API_KEY'},
+}
+DEFAULT_AI_PROVIDER = 'GEMINI'
+# How many database candidates the AI compares, and how many matches it keeps.
+# Kept small: every candidate adds ~60 prompt tokens to the ranking call.
+SIMILAR_CANDIDATE_LIMIT = 20
+SIMILAR_DESCRIPTION_CHARS = 150
 SIMILAR_RESULT_LIMIT = 5
 # At most this many BNS sections are suggested for one report.
 LEGAL_SUGGESTION_LIMIT = 4
+# Output cap per call (thinking/reasoning tokens count towards it), so one
+# call cannot use up the provider's tokens-per-minute limit on its own.
+MAX_OUTPUT_TOKENS = {
+    'summary': 1500,
+    'classify': 600,
+    'rank': 2000,
+    'sections': 1200,
+}
+DEFAULT_MAX_OUTPUT_TOKENS = 1500
 
 
-class GeminiAPIError(Exception):
+class AIServiceError(Exception):
     pass
 
 
-def generate_crime_analysis(title, description, location, date_reported):
-    api_key = os.getenv('GEMINI_API_KEY')
+def get_ai_provider():
+    """Return the provider named by USE_API ("GEMINI" or "GROQ")."""
+    provider = (os.getenv('USE_API') or DEFAULT_AI_PROVIDER).strip().upper()
+    if provider not in AI_PROVIDERS:
+        raise AIServiceError(
+            f'USE_API must be one of {", ".join(AI_PROVIDERS)}, '
+            f'not "{provider}".'
+        )
+    return provider
+
+
+def get_api_key():
+    provider = AI_PROVIDERS[get_ai_provider()]
+    api_key = os.getenv(provider['key_env'])
     if not api_key:
-        raise GeminiAPIError('The Gemini API key is not configured.')
+        raise AIServiceError(
+            f'The {provider["name"]} API key ({provider["key_env"]}) '
+            'is not configured.'
+        )
+    return api_key
+
+
+def generate_crime_analysis(title, description, location, date_reported):
+    api_key = get_api_key()
 
     prompt = (
         'Analyze the following reported incident for clarity and review. '
@@ -51,7 +91,36 @@ def generate_crime_analysis(title, description, location, date_reported):
         f'Date reported: {date_reported}'
     )
 
-    return call_gemini(api_key, prompt, thinking_level='low', label='summary')
+    return call_ai(api_key, prompt, thinking_level='low', label='summary')
+
+
+def call_ai(
+    api_key, prompt, json_schema=None, thinking_level='low', label='ai',
+):
+    """Send one prompt to the provider chosen by USE_API."""
+    print(f"Using AI provider: {get_ai_provider()}")
+    if get_ai_provider() == 'GROQ':
+        return call_groq(
+            api_key, prompt, json_schema, thinking_level, label,
+        )
+    return call_gemini(api_key, prompt, json_schema, thinking_level, label)
+
+
+def max_output_tokens(label):
+    return MAX_OUTPUT_TOKENS.get(label, DEFAULT_MAX_OUTPUT_TOKENS)
+
+
+def parse_ai_output(output, json_schema, provider_name):
+    if not isinstance(output, str) or not output.strip():
+        raise AIServiceError(f'{provider_name} returned an empty analysis.')
+    if json_schema is None:
+        return output.strip()
+    try:
+        return json.loads(output)
+    except json.JSONDecodeError as error:
+        raise AIServiceError(
+            f'{provider_name} returned malformed JSON.'
+        ) from error
 
 
 def call_gemini(
@@ -67,7 +136,10 @@ def call_gemini(
         'model': GEMINI_MODEL,
         'input': prompt,
         'timeout': ANALYSIS_TIMEOUT_SECONDS,
-        'generation_config': {'thinking_level': thinking_level},
+        'generation_config': {
+            'thinking_level': thinking_level,
+            'max_output_tokens': max_output_tokens(label),
+        },
     }
     if json_schema is not None:
         request['response_format'] = {
@@ -88,17 +160,17 @@ def call_gemini(
         started = time.monotonic()
         interaction = client.interactions.create(**request)
     except (TimeoutError, interactions_errors.APITimeoutError) as error:
-        raise GeminiAPIError(
+        raise AIServiceError(
             'Gemini analysis timed out after '
             f'{ANALYSIS_TIMEOUT_SECONDS} seconds. Please try again.'
         ) from error
     except genai.errors.APIError as error:
-        raise GeminiAPIError(
+        raise AIServiceError(
             f'Gemini API returned HTTP {error.code}: '
             f'{error.message or "Unknown API error."}'
         ) from error
     except interactions_errors.RateLimitError as error:
-        raise GeminiAPIError(
+        raise AIServiceError(
             'Gemini usage limit reached for this API key, so the request was '
             'not processed. Wait and try again later, or move the key to a '
             f'paid tier. Details: {error.message}'
@@ -106,7 +178,7 @@ def call_gemini(
     except interactions_errors.APIError as error:
         status = getattr(error, 'status_code', None)
         prefix = f'HTTP {status}' if status else 'an error'
-        raise GeminiAPIError(
+        raise AIServiceError(
             f'Gemini API returned {prefix}: {error.message}'
         ) from error
 
@@ -120,22 +192,70 @@ def call_gemini(
         getattr(usage, 'total_output_tokens', '?'),
     )
 
-    output = interaction.output_text
-    if not isinstance(output, str) or not output.strip():
-        raise GeminiAPIError('Gemini returned an empty analysis.')
-    if json_schema is None:
-        return output.strip()
+    return parse_ai_output(interaction.output_text, json_schema, 'Gemini')
+
+
+def call_groq(
+    api_key, prompt, json_schema=None, thinking_level='low', label='groq',
+):
+    """Send one prompt to Groq and return its text (or parsed JSON)."""
+    request = {
+        'model': GROQ_MODEL,
+        'messages': [{'role': 'user', 'content': prompt}],
+        # gpt-oss models accept low / medium / high, like Gemini's levels.
+        'reasoning_effort': thinking_level,
+        'max_completion_tokens': max_output_tokens(label),
+    }
+    if json_schema is not None:
+        request['response_format'] = {
+            'type': 'json_schema',
+            'json_schema': {'name': label, 'schema': json_schema},
+        }
+
     try:
-        return json.loads(output)
-    except json.JSONDecodeError as error:
-        raise GeminiAPIError('Gemini returned malformed JSON.') from error
+        # Same as Gemini: fail fast on rate limits instead of retrying.
+        client = Groq(
+            api_key=api_key,
+            timeout=ANALYSIS_TIMEOUT_SECONDS,
+            max_retries=0,
+        )
+        started = time.monotonic()
+        completion = client.chat.completions.create(**request)
+    except (TimeoutError, groq.APITimeoutError) as error:
+        raise AIServiceError(
+            'Groq analysis timed out after '
+            f'{ANALYSIS_TIMEOUT_SECONDS} seconds. Please try again.'
+        ) from error
+    except groq.RateLimitError as error:
+        raise AIServiceError(
+            'Groq usage limit reached for this API key, so the request was '
+            f'not processed. Wait and try again later. Details: {error.message}'
+        ) from error
+    except groq.APIStatusError as error:
+        raise AIServiceError(
+            f'Groq API returned HTTP {error.status_code}: {error.message}'
+        ) from error
+    except groq.APIError as error:
+        raise AIServiceError(
+            f'Groq API returned an error: {error.message}'
+        ) from error
 
+    usage = getattr(completion, 'usage', None)
+    logger.info(
+        'Groq %s call took %.1fs (input %s, output %s tokens)',
+        label,
+        time.monotonic() - started,
+        getattr(usage, 'prompt_tokens', '?'),
+        getattr(usage, 'completion_tokens', '?'),
+    )
 
-def get_api_key():
-    api_key = os.getenv('GEMINI_API_KEY')
-    if not api_key:
-        raise GeminiAPIError('The Gemini API key is not configured.')
-    return api_key
+    choice = completion.choices[0]
+    if choice.finish_reason == 'length':
+        raise AIServiceError(
+            f'Groq stopped at the {max_output_tokens(label)} token output '
+            'limit before finishing. Please try again.'
+        )
+    return parse_ai_output(choice.message.content, json_schema, 'Groq')
 
 
 def distinct_values(field):
@@ -149,7 +269,7 @@ def distinct_values(field):
 def extract_case_profile(api_key, report):
     """Map a free-text report onto the dataset's crime types, cities and weapons.
 
-    Reports loaded from the dataset already carry these fields, so Gemini is
+    Reports loaded from the dataset already carry these fields, so the AI is
     only asked for reports that users typed in themselves.
     """
     if report.crime_description and report.city:
@@ -196,7 +316,7 @@ def extract_case_profile(api_key, report):
         f'Description: {report.description}\n'
         f'Location: {report.location}'
     )
-    profile = call_gemini(
+    profile = call_ai(
         api_key, prompt, schema, thinking_level='low', label='classify',
     )
     return {
@@ -212,7 +332,7 @@ def extract_case_profile(api_key, report):
 
 
 def find_candidate_cases(report, profile, limit=SIMILAR_CANDIDATE_LIMIT):
-    """Pre-filter the database so Gemini only compares a small shortlist."""
+    """Pre-filter the database so the AI only compares a small shortlist."""
     if not profile['crime_types'] and not profile['city']:
         return []
 
@@ -262,12 +382,12 @@ def describe_case(case):
         f'victim: {case.victim_age or "?"} / {case.victim_gender or "?"}; '
         f'occurred: {fmt(case.time_of_occurrence or case.date_of_occurrence)}; '
         f'reported: {fmt(case.date_reported)}; status: {status}\n'
-        f'  description: {case.description[:300]}'
+        f'  description: {case.description[:SIMILAR_DESCRIPTION_CHARS]}'
     )
 
 
 def rank_similar_cases(api_key, report, candidates):
-    """Ask Gemini which shortlisted cases resemble the report, and why."""
+    """Ask the AI which shortlisted cases resemble the report, and why."""
     if not candidates:
         return []
 
@@ -319,7 +439,7 @@ def rank_similar_cases(api_key, report, candidates):
         'CANDIDATE CASES\n'
         + '\n'.join(describe_case(case) for case in candidates)
     )
-    result = call_gemini(
+    result = call_ai(
         api_key, prompt, schema, thinking_level='low', label='rank',
     )
 
@@ -354,7 +474,7 @@ def find_similar_cases(report):
 
 
 def load_similar_cases(report, user):
-    """Join stored Gemini matches with the current database rows."""
+    """Join stored AI matches with the current database rows."""
     matches = report.similar_cases or []
     cases = CrimeReport.objects.in_bulk(
         [match['case_id'] for match in matches]
@@ -374,10 +494,10 @@ def load_similar_cases(report, user):
 
 
 def suggest_legal_sections(report, catalogue):
-    """Ask Gemini which BNS sections from our catalogue may apply to a report.
+    """Ask the AI which BNS sections from our catalogue may apply to a report.
 
     The response schema only allows section numbers from `catalogue`, so
-    Gemini cannot invent a section; anything else it returns is dropped.
+    The AI cannot invent a section; anything else it returns is dropped.
     `catalogue` is loaded by the caller, so this function makes no database
     queries and is safe to run in a worker thread.
     """
@@ -407,7 +527,7 @@ def suggest_legal_sections(report, catalogue):
     catalogue_text = '\n'.join(
         f'BNS {section.section_number}'
         f'{f" (old IPC {section.ipc_section})" if section.ipc_section else ""}'
-        f': {section.title}. {section.description}'
+        f': {section.title}'
         for section in catalogue
     )
     prompt = (
@@ -431,7 +551,7 @@ def suggest_legal_sections(report, catalogue):
         'CATALOGUE\n'
         f'{catalogue_text}'
     )
-    result = call_gemini(
+    result = call_ai(
         api_key, prompt, schema, thinking_level='low', label='sections',
     )
 
@@ -651,19 +771,19 @@ def report_detail(request, slug):
             try:
                 report.similar_cases = find_similar_cases(report)
                 report.save(update_fields=['similar_cases'])
-            except GeminiAPIError as error:
+            except AIServiceError as error:
                 logger.warning('Similar case search unavailable: %s', error)
                 similar_cases_error = str(error)
             try:
                 report.analysis = summary_future.result()
                 report.save(update_fields=['analysis'])
-            except GeminiAPIError as error:
+            except AIServiceError as error:
                 logger.warning('Crime analysis unavailable: %s', error)
                 analysis_error = str(error)
             try:
                 report.suggested_sections = sections_future.result()
                 report.save(update_fields=['suggested_sections'])
-            except GeminiAPIError as error:
+            except AIServiceError as error:
                 logger.warning('Legal section suggestions unavailable: %s', error)
                 legal_sections_error = str(error)
 
